@@ -10,17 +10,14 @@ const TOUCH_TOOLTIP_MS = 1500;
 export type ToolButtonProps = {
   theme: PluginTheme;
   icon: string;
-  /** Shown on hover (and after a long press on touch screens) and read by screen readers. */
   label: string;
   onPress: () => void;
-  /** Drawn pressed in, like Paseo's toolbar toggles while they are on. */
   selected?: boolean;
   disabled?: boolean;
   busy?: boolean;
-  role?: "button" | "switch";
+  size?: number;
 };
 
-/** An icon button with a small label under it on hover. Plugins get no tooltip component. */
 export function ToolButton({
   theme,
   icon,
@@ -29,7 +26,7 @@ export function ToolButton({
   selected = false,
   disabled = false,
   busy = false,
-  role = "button",
+  size = SIZE,
 }: ToolButtonProps) {
   const [shown, setShown] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -43,8 +40,8 @@ export function ToolButton({
   return (
     <View style={{ position: "relative" }}>
       <Pressable
-        accessibilityRole={role}
-        accessibilityState={role === "switch" ? { checked: selected, disabled: inactive } : { disabled: inactive, busy }}
+        accessibilityRole="button"
+        accessibilityState={{ selected, disabled: inactive, busy }}
         accessibilityLabel={label}
         disabled={inactive}
         hitSlop={4}
@@ -58,8 +55,8 @@ export function ToolButton({
         }}
         style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
           {
-            width: SIZE,
-            height: SIZE,
+            width: size,
+            height: size,
             borderRadius: 6,
             alignItems: "center",
             justifyContent: "center",
@@ -83,7 +80,7 @@ export function ToolButton({
           pointerEvents="none"
           style={{
             position: "absolute",
-            top: SIZE + 6,
+            top: size + 6,
             right: 0,
             zIndex: 10,
             paddingHorizontal: 8,

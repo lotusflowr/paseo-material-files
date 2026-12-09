@@ -24,6 +24,9 @@ import { isLightBackground } from "./theme";
 import { SearchBox, Toolbar } from "./toolbar";
 
 const ROW_HEIGHT = 24;
+const COMPACT_ROW_HEIGHT = 32;
+const BUTTON_SIZE = 26;
+const COMPACT_BUTTON_SIZE = 36;
 const INDENT = 12;
 const ICON_SIZE = 16;
 const REFRESH_MS = 10_000;
@@ -51,7 +54,8 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspacePanelProps) {
+export function MaterialFilesPanel({ workspaceId, theme, tab, layout: hostLayout }: PluginWorkspacePanelProps) {
+  const rowHeight = hostLayout.compact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
   const directory = useWorkspace(workspaceId, (w) => w.directory) || null;
   const layout = useWorkspaceLayout(workspaceId);
   const activeFile = useWorkspaceLayout(workspaceId, (state) => {
@@ -96,30 +100,43 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
   const iconKeys: (string | undefined)[] = [PLAIN_FILE_ICON, PLAIN_FOLDER_ICON];
   for (const f of folderStates.values()) for (const e of f.data?.entries ?? []) iconKeys.push(e.icon, e.iconOpen);
 
-  const update = useCallback((patch: Partial<PanelState>) => setState({ ...state, ...patch }), [state, setState]);
+  const latest = useRef(state);
+  latest.current = state;
+  const update = useCallback(
+    (patch: Partial<PanelState> | ((current: PanelState) => Partial<PanelState>)) => {
+      const current = latest.current;
+      const next = { ...current, ...(typeof patch === "function" ? patch(current) : patch) };
+      latest.current = next;
+      setState(next);
+    },
+    [setState],
+  );
 
   useEffect(() => {
-    if (pruned !== state.expanded) update({ expanded: [...pruned] });
-  }, [pruned, state.expanded, update]);
+    if (pruned === state.expanded) return;
+    update((current) => ({ expanded: [...pruneExpanded(current.expanded, folderStates, showHidden)] }));
+  }, [pruned, state.expanded, folderStates, showHidden, update]);
 
   const toggleFolder = useCallback(
     (path: string) => {
-      update({
-        expanded: expanded.has(path)
-          ? state.expanded.filter((p) => p !== path)
-          : [...state.expanded, path],
-      });
+      update((current) => ({
+        expanded: current.expanded.includes(path)
+          ? current.expanded.filter((p) => p !== path)
+          : [...current.expanded, path],
+      }));
     },
-    [expanded, state.expanded, update],
+    [update],
   );
 
   const reveal = useCallback(
     (path: string) => {
-      const next = new Set(state.expanded);
-      for (const p of [...ancestorsOf(path), path]) next.add(p);
-      update({ expanded: [...next] });
+      update((current) => {
+        const next = new Set(current.expanded);
+        for (const p of [...ancestorsOf(path), path]) next.add(p);
+        return { expanded: [...next] };
+      });
     },
-    [state.expanded, update],
+    [update],
   );
 
   const openFile = useCallback(
@@ -198,7 +215,7 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
   };
 
 
-  const styles = useMemo(() => makeStyles(theme), [theme]);
+  const styles = useMemo(() => makeStyles(theme, rowHeight), [theme, rowHeight]);
 
   if (!directory) {
     return (
@@ -220,6 +237,7 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
         onToggleHidden={() => update({ showHidden: !showHidden })}
         refreshing={refreshing}
         onRefresh={() => void refresh()}
+        buttonSize={hostLayout.compact ? COMPACT_BUTTON_SIZE : BUTTON_SIZE}
       />
       <SearchBox theme={theme} value={query} onChange={setQuery} />
     </>
@@ -241,7 +259,7 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
           <FlatList
             data={data.matches}
             keyExtractor={(m) => `${m.dir ? "d" : "f"}:${m.path}`}
-            getItemLayout={(_, index) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index })}
+            getItemLayout={(_, index) => ({ length: rowHeight, offset: rowHeight * index, index })}
             contentContainerStyle={{ paddingVertical: 4 }}
             ListFooterComponent={
               data.truncated ? (
@@ -338,7 +356,7 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
       <FlatList
         data={rows}
         keyExtractor={(row) => row.key}
-        getItemLayout={draft ? undefined : (_, index) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index })}
+        getItemLayout={draft ? undefined : (_, index) => ({ length: rowHeight, offset: rowHeight * index, index })}
         contentContainerStyle={{ paddingVertical: 4 }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
@@ -347,7 +365,7 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
               theme={theme}
               dir={draft.dir}
               svg={pickSvg(icons, draft.dir ? PLAIN_FOLDER_ICON : PLAIN_FILE_ICON, light)}
-              rowHeight={ROW_HEIGHT}
+              rowHeight={rowHeight}
               busy={creating.isPending}
               onSubmit={(name) => void submitDraft(name)}
               onCancel={() => setDraft(null)}
@@ -360,10 +378,10 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
   );
 }
 
-function makeStyles(theme: PluginTheme) {
+function makeStyles(theme: PluginTheme, rowHeight: number) {
   return {
     root: { flex: 1, backgroundColor: theme.colors.surface0 },
-    row: { height: ROW_HEIGHT, flexDirection: "row" as const, alignItems: "center" as const, paddingRight: 8 },
+    row: { height: rowHeight, flexDirection: "row" as const, alignItems: "center" as const, paddingRight: 8 },
     active: { backgroundColor: theme.colors.surface2 },
     hovered: { backgroundColor: theme.colors.surface1 },
     chevron: { width: 16, alignItems: "center" as const, justifyContent: "center" as const },

@@ -14,11 +14,11 @@ export type ToolbarProps = {
   onToggleHidden: () => void;
   refreshing: boolean;
   onRefresh: () => void;
+  buttonSize: number;
 };
 
-/** Paseo's Files toolbar: sort on the left; new file, new folder, hidden files and refresh on the right. */
 export function Toolbar(props: ToolbarProps) {
-  const { theme } = props;
+  const { theme, buttonSize } = props;
   return (
     <View
       style={{
@@ -28,7 +28,6 @@ export function Toolbar(props: ToolbarProps) {
         paddingLeft: 10,
         paddingRight: 6,
         paddingVertical: 4,
-        // Above the search box and the list, so a tooltip can hang over them.
         zIndex: 2,
       }}
     >
@@ -45,11 +44,11 @@ export function Toolbar(props: ToolbarProps) {
         <Icon name="ChevronDown" size={12} color={theme.colors.foregroundMuted} />
       </Pressable>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-        <ToolButton theme={theme} icon="FilePlus" label="New file" onPress={props.onNewFile} />
-        <ToolButton theme={theme} icon="FolderPlus" label="New folder" onPress={props.onNewFolder} />
+        <ToolButton theme={theme} size={buttonSize} icon="FilePlus" label="New file" onPress={props.onNewFile} />
+        <ToolButton theme={theme} size={buttonSize} icon="FolderPlus" label="New folder" onPress={props.onNewFolder} />
         <ToolButton
           theme={theme}
-          role="switch"
+          size={buttonSize}
           icon={props.showHidden ? "Eye" : "EyeOff"}
           label={props.showHidden ? "Hide hidden files" : "Show hidden files"}
           selected={!props.showHidden}
@@ -57,6 +56,7 @@ export function Toolbar(props: ToolbarProps) {
         />
         <ToolButton
           theme={theme}
+          size={buttonSize}
           icon="RotateCw"
           label={props.refreshing ? "Refreshing…" : "Refresh"}
           busy={props.refreshing}
@@ -73,7 +73,6 @@ export type SearchBoxProps = {
   onChange: (value: string) => void;
 };
 
-/** Paseo's "Search files" field: matches from the whole workspace replace the tree while it has text. */
 export function SearchBox({ theme, value, onChange }: SearchBoxProps) {
   return (
     <View
