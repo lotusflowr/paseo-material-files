@@ -1,21 +1,43 @@
 {
   "name": "paseo-material-files",
+  "version": "0.1.0",
   "private": true,
-  "version": "0.0.0",
+  "description": "A file tree in the Explorer with Material Icon Theme file and folder icons, sorting, search and new file and folder.",
+  "license": "MIT",
+  "author": "lotusflowr",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lotusflowr/paseo-material-files.git"
+  },
+  "homepage": "https://github.com/lotusflowr/paseo-material-files#readme",
+  "bugs": {
+    "url": "https://github.com/lotusflowr/paseo-material-files/issues"
+  },
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "file-explorer",
+    "material-icon-theme",
+    "icons"
+  ],
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
     "OVERVIEW.*.md",
-    "index.client.ts",
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES",
+    "assets/",
     "index.client.tsx",
     "index.server.ts",
-    "index.server.tsx",
     "client/",
     "server/",
     "shared/"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"tests/*.test.ts\"",
+    "build:icons": "node scripts/build-icons.mjs"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.20.2",
@@ -24,6 +46,7 @@
     "@types/react": "~19.2.0",
     "react": "19.1.0",
     "react-native": "0.81.5",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "zod": "^4.4.3"
   }

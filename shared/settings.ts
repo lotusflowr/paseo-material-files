@@ -8,16 +8,14 @@ export const displaySettings = defineSettings({
   scope: "host",
   version: 1,
   schema: z.object({
-    /** Dim gitignored entries while they are shown. */
+    /** Leave gitignored files and folders out of the tree. */
+    hideIgnored: z.boolean().default(false),
+    /** Fade gitignored entries while they are shown. */
     dimIgnored: z.boolean().default(true),
     /** How much to fade them, in percent: 0 is unchanged, 100 invisible. */
     dimStrength: z.number().int().min(5).max(95).default(50),
-    /** "row" fades the icon and name; "name" fades only the name, so the icon keeps its color. */
+    /** "row" fades the icon and the name; "name" fades only the name, so the icon keeps its color. */
     dimTarget: z.enum(["row", "name"]).default("row"),
-    /** Color changed files and folders by their git status. */
-    gitStatus: z.boolean().default(true),
-    /** Show the status letter (M, U, A…) after a changed file's name. */
-    gitStatusLetters: z.boolean().default(true),
   }),
 });
 

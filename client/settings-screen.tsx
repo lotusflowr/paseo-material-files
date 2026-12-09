@@ -22,42 +22,32 @@ export function MaterialFilesSettings({ theme }: PluginSurfaceProps) {
   const update = (patch: Partial<DisplaySettings>) => {
     void settings.save({ ...values, ...patch }, settings.revision);
   };
-  const strengths = DIM_STRENGTHS.includes(values.dimStrength as (typeof DIM_STRENGTHS)[number])
-    ? DIM_STRENGTHS
+  const strengths: number[] = DIM_STRENGTHS.includes(values.dimStrength as (typeof DIM_STRENGTHS)[number])
+    ? [...DIM_STRENGTHS]
     : [...DIM_STRENGTHS, values.dimStrength].sort((a, b) => a - b);
+  const dimming = !values.hideIgnored && values.dimIgnored;
 
   return (
-    <>
-    <SettingsSection title="Git status">
-      <SettingsCard>
-        <SettingsSwitch
-          label="Color files by git status"
-          hint="Modified in yellow, new and untracked in green, conflicts in red. Folders get a dot when something inside changed."
-          value={values.gitStatus}
-          onValueChange={(gitStatus) => update({ gitStatus })}
-        />
-        <SettingsSwitch
-          label="Show status letters"
-          hint="M modified, U untracked, A added, R renamed, D deleted, C conflict."
-          value={values.gitStatusLetters}
-          disabled={!values.gitStatus}
-          onValueChange={(gitStatusLetters) => update({ gitStatusLetters })}
-        />
-      </SettingsCard>
-    </SettingsSection>
     <SettingsSection title="Gitignored files">
       <SettingsCard>
         <SettingsSwitch
+          label="Hide gitignored files"
+          hint="Leave files and folders that git ignores out of the tree. Search never lists them."
+          value={values.hideIgnored}
+          onValueChange={(hideIgnored) => update({ hideIgnored })}
+        />
+        <SettingsSwitch
           label="Dim gitignored files"
-          hint="Only while they are shown. The eye button in the Material Files tab hides them."
+          hint="Fade them while they are shown."
           value={values.dimIgnored}
+          disabled={values.hideIgnored}
           onValueChange={(dimIgnored) => update({ dimIgnored })}
         />
         <SettingsSelect
           label="Dim strength"
           value={String(values.dimStrength)}
           options={strengths.map((n) => ({ label: `${n}%`, value: String(n) }))}
-          disabled={!values.dimIgnored}
+          disabled={!dimming}
           onValueChange={(value) => update({ dimStrength: Number(value) })}
         />
         <SettingsSelect
@@ -67,7 +57,7 @@ export function MaterialFilesSettings({ theme }: PluginSurfaceProps) {
             { label: "Icon and name", value: "row" },
             { label: "Name only", value: "name" },
           ]}
-          disabled={!values.dimIgnored}
+          disabled={!dimming}
           onValueChange={(value) => update({ dimTarget: value === "name" ? "name" : "row" })}
         />
       </SettingsCard>
@@ -77,6 +67,5 @@ export function MaterialFilesSettings({ theme }: PluginSurfaceProps) {
         </Text>
       ) : null}
     </SettingsSection>
-    </>
   );
 }
