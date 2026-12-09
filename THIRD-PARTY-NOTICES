@@ -1,6 +1,6 @@
 Material Files bundles the following third-party material.
 
-material-icon-theme 5.40.0
+material-icon-theme 5.41.0
 https://github.com/material-extensions/vscode-material-icon-theme
 Used for: the file and folder icons and their lookup tables in server/icons.generated.ts, assets/icon.png and assets/banner.png.
 
