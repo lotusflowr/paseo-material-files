@@ -8,8 +8,11 @@ import {
   isWithin,
   joinPath,
   parentOf,
+  absolutePath,
+  renamePrefix,
   toWorkspacePath,
   validateNewEntryName,
+  vscodeFileUrl,
 } from "../shared/paths";
 import { rankMatches } from "../shared/search";
 import { nextSort, sortEntries } from "../shared/sort";
@@ -110,5 +113,29 @@ describe("search ranking", () => {
   });
   test("an empty query matches nothing", () => {
     assert.deepEqual(rankMatches(files, "   ", 10), []);
+  });
+});
+
+describe("daemon paths", () => {
+  test("absolutePath joins with the daemon's separator", () => {
+    assert.equal(absolutePath("C:\\work\\proj", "src/a.ts", "\\"), "C:\\work\\proj\\src\\a.ts");
+    assert.equal(absolutePath("C:\\", "a", "\\"), "C:\\a");
+    assert.equal(absolutePath("/home/u/proj/", "src/a.ts", "/"), "/home/u/proj/src/a.ts");
+    assert.equal(absolutePath("/", "a", "/"), "/a");
+    assert.equal(absolutePath("/home/u/proj", "", "/"), "/home/u/proj");
+  });
+
+  test("vscodeFileUrl handles Windows, UNC and POSIX paths and encodes each segment", () => {
+    assert.equal(vscodeFileUrl("C:\\a\\b"), "vscode://file/C:/a/b");
+    assert.equal(vscodeFileUrl("C:/a b/#1/50%/ü.ts"), "vscode://file/C:/a%20b/%231/50%25/%C3%BC.ts");
+    assert.equal(vscodeFileUrl("\\\\server\\share\\a b"), "vscode://file//server/share/a%20b");
+    assert.equal(vscodeFileUrl("/home/u/b"), "vscode://file/home/u/b");
+    assert.equal(vscodeFileUrl("/home/u/my #1/50%/ü"), "vscode://file/home/u/my%20%231/50%25/%C3%BC");
+  });
+
+  test("renamePrefix moves a path and everything under it, not lookalike siblings", () => {
+    assert.equal(renamePrefix("a", "a", "b"), "b");
+    assert.equal(renamePrefix("a/x/y", "a", "b"), "b/x/y");
+    assert.equal(renamePrefix("ab/x", "a", "b"), "ab/x");
   });
 });

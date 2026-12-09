@@ -55,7 +55,7 @@ import {
 } from "./rows";
 import { isLightBackground } from "./theme";
 import { SearchBox, Toolbar } from "./toolbar";
-import { contextMenuProps, type MenuPoint } from "./web";
+import { contextMenuProps, type MenuPoint, prefersFilesOnSide } from "./web";
 
 const ROW_HEIGHT = 24;
 const COMPACT_ROW_HEIGHT = 32;
@@ -190,7 +190,7 @@ export function MaterialFilesPanel({ workspaceId, theme, tab, layout: hostLayout
   const openFile = useCallback(
     (path: string) => {
       try {
-        openFileLikePaseo(layout, path, (a, b) => toWorkspacePath(directory, a) === b);
+        openFileLikePaseo(layout, path, (a, b) => toWorkspacePath(directory, a) === b, prefersFilesOnSide());
       } catch (error) {
         toast.error(`Could not open ${path}: ${messageOf(error)}`);
       }
