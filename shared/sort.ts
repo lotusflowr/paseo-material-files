@@ -1,6 +1,5 @@
 import type { Entry } from "./files";
 
-/** The same orders as Paseo's own Files tree, cycled by the sort button. */
 export const SORT_OPTIONS = ["name", "modified", "size"] as const;
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
@@ -17,7 +16,6 @@ export function nextSort(current: SortOption): SortOption {
 const byName = (a: Entry, b: Entry) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
 
-/** Folders first, then A→Z, newest first, or largest first. Ties fall back to the name. */
 export function sortEntries(entries: readonly Entry[], sort: SortOption): Entry[] {
   return [...entries].sort((a, b) => {
     if (a.dir !== b.dir) return a.dir ? -1 : 1;

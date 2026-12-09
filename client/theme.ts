@@ -1,4 +1,3 @@
-/** Relative luminance (0–1) of a "#rgb", "#rrggbb", "#rrggbbaa" or "rgb(a)(…)" color; null if unparseable. */
 export function luminance(color: string): number | null {
   let rgb: number[] | null = null;
   const hex = color.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})([0-9a-f]{2})?$/i);
@@ -17,10 +16,7 @@ export function luminance(color: string): number | null {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/**
- * Paseo tells plugins a theme's colors but not whether it is light or dark, so this judges by the
- * background. An unparseable color counts as dark.
- */
+// CAVEAT: Paseo gives plugins theme colors but no light/dark flag.
 export function isLightBackground(color: string): boolean {
   return (luminance(color) ?? 0) > 0.5;
 }

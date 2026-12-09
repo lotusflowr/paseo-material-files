@@ -1,9 +1,9 @@
 {
   "id": "paseo-material-files",
   "name": "Material Files",
-  "description": "A file tree in the Explorer with Material Icon Theme file and folder icons, sorting, search and new file and folder.",
+  "description": "A file tree in the Explorer with Material Icon Theme icons, search, sorting and a right-click menu to create, rename, duplicate and permanently delete files.",
   "icon": "assets/icon.png",
-  "media": [],
+  "media": ["assets/screenshot.png", "assets/screenshot-tree.png", "assets/banner.png"],
   "requirements": {
     "paseo": ">=0.20.2"
   }

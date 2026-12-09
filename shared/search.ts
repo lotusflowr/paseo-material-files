@@ -2,7 +2,6 @@ import { baseName } from "./paths";
 
 export type Candidate = { path: string; dir: boolean };
 
-/** How well `query` (lower case) matches a path; lower is better, null is no match. */
 function score(path: string, query: string): number | null {
   const lowerPath = path.toLowerCase();
   const name = baseName(lowerPath);
@@ -12,7 +11,6 @@ function score(path: string, query: string): number | null {
     if (name.includes(query)) return 2;
   }
   if (lowerPath.includes(query)) return 3;
-  // Letters in order, anywhere in the path: "mfp" finds "material-files-panel".
   let at = 0;
   for (const ch of query) {
     at = lowerPath.indexOf(ch, at);
@@ -22,10 +20,6 @@ function score(path: string, query: string): number | null {
   return 4;
 }
 
-/**
- * The best `limit` matches for `query` among `candidates`: name matches before path matches
- * before scattered-letter matches, then shorter paths, then A→Z.
- */
 export function rankMatches(candidates: Iterable<Candidate>, query: string, limit: number): Candidate[] {
   const q = query.trim().toLowerCase().replace(/\\/g, "/");
   if (!q) return [];

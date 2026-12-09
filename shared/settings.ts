@@ -8,13 +8,9 @@ export const displaySettings = defineSettings({
   scope: "host",
   version: 1,
   schema: z.object({
-    /** Leave gitignored files and folders out of the tree. */
     hideIgnored: z.boolean().default(false),
-    /** Fade gitignored entries while they are shown. */
     dimIgnored: z.boolean().default(true),
-    /** How much to fade them, in percent: 0 is unchanged, 100 invisible. */
     dimStrength: z.number().int().min(5).max(95).default(50),
-    /** "row" fades the icon and the name; "name" fades only the name, so the icon keeps its color. */
     dimTarget: z.enum(["row", "name"]).default("row"),
   }),
 });

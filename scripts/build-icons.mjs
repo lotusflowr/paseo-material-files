@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Rebuilds server/icons.generated.ts from an unpacked material-icon-theme release (MIT).
-//
-//   npm pack material-icon-theme@<version> && tar -xzf material-icon-theme-<version>.tgz
-//   node scripts/build-icons.mjs <path to the unpacked "package" folder>
-//
-// Writes every SVG Paseo accepts as inline plugin icon markup, plus the lookup tables:
-// which icon a file name, a file extension and a folder name get. Keys are lower case.
 import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +13,7 @@ const root = resolve(here, "..");
 const manifest = JSON.parse(readFileSync(join(pkg, "dist", "material-icons.json"), "utf8"));
 const version = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")).version;
 
-// Paseo's inline SVG rules (plugin reference > Icons > SVG rules).
+// CAVEAT: Paseo's inline SVG rules (plugin reference > Icons > SVG rules).
 const MAX_BYTES = 64 * 1024;
 function breaksRules(svg) {
   if (Buffer.byteLength(svg) > MAX_BYTES) return "too large";
@@ -34,7 +27,6 @@ function breaksRules(svg) {
   return null;
 }
 
-// Manifest icon id -> svg file name without extension.
 const fileOf = {};
 for (const [id, def] of Object.entries(manifest.iconDefinitions)) {
   fileOf[id] = basename(def.iconPath, ".svg");
@@ -67,7 +59,6 @@ const data = {
   exts: table(manifest.fileExtensions),
   folders: table(manifest.folderNames),
   foldersOpen: table(manifest.folderNamesExpanded),
-  // Dark icon -> its light-theme twin, from the manifest's "light" overrides.
   light: {},
 };
 for (const [key, darkKey] of [
