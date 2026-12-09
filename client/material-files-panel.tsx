@@ -85,8 +85,8 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
   );
   const listings = useQueries({
     queries: folders.map((path) => ({
-      queryKey: ["material-files", "list", directory, path],
-      queryFn: () => list({ root: directory as string, path }),
+      queryKey: ["material-files", "list", workspaceId, path],
+      queryFn: () => list({ workspaceId, path }),
       enabled: directory != null,
       refetchInterval: REFRESH_MS,
       staleTime: REFRESH_MS / 2,
@@ -148,8 +148,8 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
   const searching = query.trim() !== "";
   const search = useRpc(searchFiles);
   const results = useQuery({
-    queryKey: ["material-files", "search", directory, debouncedQuery, showHidden],
-    queryFn: () => search({ root: directory as string, query: debouncedQuery, showHidden }),
+    queryKey: ["material-files", "search", workspaceId, debouncedQuery, showHidden],
+    queryFn: () => search({ workspaceId, query: debouncedQuery, showHidden }),
     enabled: directory != null && debouncedQuery !== "",
     placeholderData: (previous) => previous,
   });
@@ -166,7 +166,7 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
   const submitDraft = async (name: string) => {
     if (!draft || !directory) return;
     try {
-      const { path } = await creating.mutateAsync({ root: directory, path: name, dir: draft.dir });
+      const { path } = await creating.mutateAsync({ workspaceId, path: name, dir: draft.dir });
       setDraft(null);
       // Show the new entry: its parents expand, and their listings are read again.
       const parent = parentOf(path);

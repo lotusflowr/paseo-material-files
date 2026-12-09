@@ -9,7 +9,7 @@ import { listWorkspaceFolder } from "../server/files";
 import { fileIcon, folderIcons, iconPayload } from "../server/icons";
 import { ICON_DATA, SVGS } from "../server/icons.generated";
 import { clearSearchCache, searchWorkspace } from "../server/search";
-import { resolveInside } from "../server/workspace";
+import { resolveReal } from "../server/workspace";
 
 const temp: string[] = [];
 function tempDir(): string {
@@ -58,17 +58,17 @@ describe("icons", () => {
   });
 });
 
-describe("resolveInside", () => {
+describe("resolveReal", () => {
   const root = tmpdir();
-  test("allows the root and paths inside it", () => {
-    assert.equal(resolveInside(root, ""), join(root));
-    assert.equal(resolveInside(root, "a/b"), join(root, "a", "b"));
+  test("allows the root and paths inside it", async () => {
+    assert.equal(await resolveReal(root, ""), join(root));
+    assert.equal(await resolveReal(root, "a/b"), join(root, "a", "b"));
   });
-  test("refuses escapes and absolute paths", () => {
+  test("refuses escapes and absolute paths", async () => {
     for (const bad of ["..", "../x", "a/../../x", "/etc/passwd", "C:/Windows", "C:\\Windows"]) {
-      assert.throws(() => resolveInside(root, bad), Error, bad);
+      await assert.rejects(resolveReal(root, bad), Error, bad);
     }
-    assert.throws(() => resolveInside("relative/root", "a"));
+    await assert.rejects(resolveReal("relative/root", "a"));
   });
 });
 

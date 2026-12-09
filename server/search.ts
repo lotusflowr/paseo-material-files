@@ -6,22 +6,20 @@ import { ancestorsOf, baseName, isHiddenPath, joinPath } from "../shared/paths";
 import { type Candidate, rankMatches } from "../shared/search";
 import { gitFileList } from "./git";
 import { fileIcon, folderIcons, iconPayload } from "./icons";
-import { resolveInside } from "./workspace";
+import { type Rooted, resolveReal } from "./workspace";
 
-/** How long one workspace's file list is reused while the user types. */
 const INDEX_TTL_MS = 5_000;
-/** Most paths read from git, and from a folder walk outside a repository. */
 const MAX_GIT_PATHS = 200_000;
 const MAX_WALK_PATHS = 50_000;
-/** Skipped by the walk outside a repository, where there is no .gitignore to go by. */
 const WALK_SKIP = new Set([".git", "node_modules"]);
 
 type Index = { candidates: Candidate[]; truncated: boolean };
 const cache = new Map<string, { at: number; index: Promise<Index> }>();
 
-function fromFiles(files: readonly string[], truncated: boolean): Index {
+function fromGit(files: readonly string[], folders: readonly string[], truncated: boolean): Index {
   const dirs = new Set<string>();
-  for (const f of files) for (const d of ancestorsOf(f)) dirs.add(d);
+  for (const f of [...files, ...folders]) for (const d of ancestorsOf(f)) dirs.add(d);
+  for (const d of folders) dirs.add(d);
   return {
     candidates: [...[...dirs].map((path) => ({ path, dir: true })), ...files.map((path) => ({ path, dir: false }))],
     truncated,
@@ -47,9 +45,10 @@ async function walk(root: string): Promise<Index> {
 }
 
 async function buildIndex(root: string): Promise<Index> {
-  const files = await gitFileList(root);
-  if (!files) return walk(root);
-  return fromFiles(files.slice(0, MAX_GIT_PATHS), files.length > MAX_GIT_PATHS);
+  const listed = await gitFileList(root);
+  if (!listed) return walk(root);
+  const { files, dirs } = listed;
+  return fromGit(files.slice(0, MAX_GIT_PATHS), dirs, files.length > MAX_GIT_PATHS);
 }
 
 function indexFor(root: string): Promise<Index> {
@@ -62,7 +61,6 @@ function indexFor(root: string): Promise<Index> {
   return index;
 }
 
-/** Drops cached file lists, so the next search reads the disk again. */
 export function clearSearchCache(): void {
   cache.clear();
 }
@@ -71,8 +69,8 @@ export async function searchWorkspace({
   root,
   query,
   showHidden,
-}: RpcInput<typeof searchFiles>): Promise<RpcOutput<typeof searchFiles>> {
-  const folder = resolveInside(root, "");
+}: Rooted<RpcInput<typeof searchFiles>>): Promise<RpcOutput<typeof searchFiles>> {
+  const folder = await resolveReal(root, "");
   const index = await indexFor(folder);
   const visible = showHidden ? index.candidates : index.candidates.filter((c) => !isHiddenPath(c.path));
   const matches = rankMatches(visible, query, SEARCH_LIMIT).map((c) => ({

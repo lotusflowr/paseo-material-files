@@ -1,14 +1,29 @@
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { createWorkspaceEntry } from "./server/create";
 import { listWorkspaceFolder } from "./server/files";
+import { clearGitCache } from "./server/git";
+import { describeHost } from "./server/host";
 import { clearSearchCache, searchWorkspace } from "./server/search";
-import { createEntry, listFolder, searchFiles } from "./shared/files";
+import { clearWorkspaceCache, type Rooted, workspaceDirectory } from "./server/workspace";
+import { createEntry, hostInfo, listFolder, searchFiles } from "./shared/files";
 import { displaySettings } from "./shared/settings";
+
+function withRoot<I extends { workspaceId: string }, O>(handler: (input: Rooted<I>) => Promise<O>) {
+  return async (input: I, { paseo }: PluginHandlerContext) => {
+    const { workspaceId, ...rest } = input;
+    return handler({ ...rest, root: await workspaceDirectory(paseo, workspaceId) });
+  };
+}
 
 export default function contribute(server: PluginServerContext) {
   server.registerSettings(displaySettings);
-  server.handle(listFolder, listWorkspaceFolder);
-  server.handle(searchFiles, searchWorkspace);
-  server.handle(createEntry, createWorkspaceEntry);
-  return () => clearSearchCache();
+  server.handle(hostInfo, describeHost);
+  server.handle(listFolder, withRoot(listWorkspaceFolder));
+  server.handle(searchFiles, withRoot(searchWorkspace));
+  server.handle(createEntry, withRoot(createWorkspaceEntry));
+  return () => {
+    clearSearchCache();
+    clearGitCache();
+    clearWorkspaceCache();
+  };
 }
