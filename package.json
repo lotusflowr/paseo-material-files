@@ -1,7 +1,6 @@
 {
   "name": "paseo-material-files",
   "version": "0.1.0",
-  "private": true,
   "description": "A file tree in the Explorer with Material Icon Theme icons, search, sorting and a right-click menu to create, rename, duplicate and permanently delete files.",
   "license": "MIT",
   "author": "lotusflowr",

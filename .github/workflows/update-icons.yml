@@ -1,0 +1,152 @@
+name: Update icons
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-icons
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      version: ${{ steps.decide.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: decide
+        run: |
+          name=$(node -p 'require("./package.json").name')
+          version=$(node -p 'require("./package.json").version')
+          package_on_npm=true
+          version_on_npm=false
+          if npm view "$name" versions --json >"$RUNNER_TEMP/versions.json" 2>"$RUNNER_TEMP/npm-view.log"; then
+            if node -e 'process.exit([require(process.argv[1])].flat().includes(process.argv[2]) ? 0 : 1)' "$RUNNER_TEMP/versions.json" "$version"; then
+              version_on_npm=true
+            fi
+          elif grep -q 'code E404' "$RUNNER_TEMP/npm-view.log"; then
+            package_on_npm=false
+          else
+            cat "$RUNNER_TEMP/npm-view.log" >&2
+            echo "::error::npm view $name failed"
+            exit 1
+          fi
+          tag_at_head=false
+          if [ "$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)" = "$(git rev-parse HEAD)" ]; then
+            tag_at_head=true
+          fi
+          latest=$(npm view material-icon-theme version)
+          bundled=$(sed -n '1s/.*material-icon-theme \([^ ]*\) .*/\1/p' server/icons.generated.ts)
+          echo "$name $version: package on npm $package_on_npm, version on npm $version_on_npm, v$version at HEAD $tag_at_head; icons bundled $bundled, latest $latest"
+          PACKAGE_VERSION="$version" PACKAGE_ON_NPM="$package_on_npm" VERSION_ON_NPM="$version_on_npm" TAG_AT_HEAD="$tag_at_head" \
+            BUNDLED_ICONS="$bundled" LATEST_ICONS="$latest" node scripts/release-state.mjs >> "$GITHUB_OUTPUT"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+      - if: steps.decide.outputs.action == 'update'
+        env:
+          VERSION: ${{ steps.decide.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/mit"
+          (cd "$RUNNER_TEMP/mit" && npm pack "material-icon-theme@$VERSION" && tar -xzf material-icon-theme-*.tgz)
+          npm run build:icons -- "$RUNNER_TEMP/mit/package" "$VERSION"
+          for file in $(git status --porcelain | cut -c4-); do
+            case "$file" in
+              server/icons.generated.ts|THIRD-PARTY-NOTICES) ;;
+              server/MATERIAL-ICON-THEME-LICENSE) echo "::error::material-icon-theme changed its license; review it by hand"; exit 1 ;;
+              *) echo "::error::The rebuild changed $file"; exit 1 ;;
+            esac
+          done
+      - if: steps.decide.outputs.action == 'update'
+        uses: actions/upload-artifact@v7
+        with:
+          name: icons
+          path: |
+            server/icons.generated.ts
+            THIRD-PARTY-NOTICES
+          retention-days: 7
+
+  test:
+    needs: prepare
+    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.action == 'update'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: icons
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint:platform
+      - run: npm test
+
+  publish:
+    needs: [prepare, test]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.prepare.outputs.action == 'publish' ||
+      (needs.prepare.outputs.action == 'update' && needs.test.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - if: needs.prepare.outputs.action == 'update'
+        uses: actions/download-artifact@v8
+        with:
+          name: icons
+      - if: needs.prepare.outputs.action == 'update'
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tag=$(npm version patch --no-git-tag-version)
+          git add -A
+          git commit -m "chore(icons): update material icon theme to $VERSION"
+          git tag "$tag"
+          git push --atomic origin HEAD:main "$tag"
+      - run: npm publish
+
+  report:
+    needs: [prepare, test, publish]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Icon update failed"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq 'length')
+          if [ "$open" = "0" ]; then
+            gh issue create --title "$title" --body "The weekly material-icon-theme update failed: $RUN_URL"
+          else
+            echo "An issue is already open"
+          fi

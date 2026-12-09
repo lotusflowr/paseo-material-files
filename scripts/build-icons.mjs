@@ -1,17 +1,38 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const pkg = process.argv[2];
-if (!pkg) {
-  console.error("usage: node scripts/build-icons.mjs <material-icon-theme package folder>");
+const MAX_ICONS = 5000;
+const MAX_SVG_TOTAL_BYTES = 8 * 1024 * 1024;
+
+function fail(message) {
+  console.error(message);
   process.exit(1);
 }
+
+const [pkg, expectedVersion] = process.argv.slice(2);
+if (!pkg) fail("usage: node scripts/build-icons.mjs <material-icon-theme package folder> [expected version]");
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
-const manifest = JSON.parse(readFileSync(join(pkg, "dist", "material-icons.json"), "utf8"));
-const version = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")).version;
+const packageRoot = realpathSync(pkg);
+
+function packageFile(...parts) {
+  const file = join(pkg, ...parts);
+  const shown = parts.join("/");
+  const info = lstatSync(file, { throwIfNoEntry: false });
+  if (!info?.isFile()) fail(`${shown} is not a regular file in the package`);
+  const rel = relative(packageRoot, realpathSync(file));
+  if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) fail(`${shown} leads outside the package`);
+  return { file, size: info.size };
+}
+
+const meta = JSON.parse(readFileSync(packageFile("package.json").file, "utf8"));
+if (meta.name !== "material-icon-theme") fail(`The package is ${JSON.stringify(meta.name)}, not material-icon-theme`);
+const version = meta.version;
+if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) fail(`Unexpected version ${JSON.stringify(version)}`);
+if (expectedVersion !== undefined && version !== expectedVersion) fail(`The package is ${version}, not ${expectedVersion}`);
+const manifest = JSON.parse(readFileSync(packageFile("dist", "material-icons.json").file, "utf8"));
 
 // CAVEAT: Paseo's inline SVG rules (plugin reference > Icons > SVG rules).
 const MAX_BYTES = 64 * 1024;
@@ -32,10 +53,16 @@ for (const [id, def] of Object.entries(manifest.iconDefinitions)) {
   fileOf[id] = basename(def.iconPath, ".svg");
 }
 
+const names = new Set(Object.values(fileOf));
+if (names.size > MAX_ICONS) fail(`${names.size} icons, more than ${MAX_ICONS}`);
 const svgs = {};
 const rejected = [];
-for (const name of new Set(Object.values(fileOf))) {
-  const svg = readFileSync(join(pkg, "icons", `${name}.svg`), "utf8").trim();
+let svgBytes = 0;
+for (const name of names) {
+  const { file, size } = packageFile("icons", `${name}.svg`);
+  svgBytes += size;
+  if (svgBytes > MAX_SVG_TOTAL_BYTES) fail(`The SVGs add up to more than ${MAX_SVG_TOTAL_BYTES} bytes`);
+  const svg = readFileSync(file, "utf8").trim();
   const reason = breaksRules(svg);
   if (reason) rejected.push(`${name}: ${reason}`);
   else svgs[name] = svg;
@@ -85,7 +112,11 @@ const out = [
   `export const SVGS: Record<string, string> = ${JSON.stringify(svgs)};`,
   "",
 ].join("\n");
+const license = readFileSync(packageFile("LICENSE").file);
+const notices = join(root, "THIRD-PARTY-NOTICES");
+const noticesText = readFileSync(notices, "utf8").replace(/^material-icon-theme \S+$/m, `material-icon-theme ${version}`);
 writeFileSync(join(root, "server", "icons.generated.ts"), out);
-copyFileSync(join(pkg, "LICENSE"), join(root, "server", "MATERIAL-ICON-THEME-LICENSE"));
+writeFileSync(join(root, "server", "MATERIAL-ICON-THEME-LICENSE"), license);
+writeFileSync(notices, noticesText);
 console.log(`${Object.keys(svgs).length} icons from material-icon-theme ${version}; rejected ${rejected.length}`);
 for (const r of rejected) console.log(`  rejected ${r}`);
