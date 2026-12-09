@@ -9,32 +9,29 @@ import {
 } from "@getpaseo/plugin/client";
 import { FlatList, Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
 import { createEntry, listFolder, PLAIN_FILE_ICON, PLAIN_FOLDER_ICON, searchFiles } from "../shared/files";
-import { ancestorsOf, baseName, isWithin, parentOf, toWorkspacePath } from "../shared/paths";
+import { ancestorsOf, baseName, parentOf, toWorkspacePath } from "../shared/paths";
 import { DEFAULT_DISPLAY, type DisplaySettings, displaySettings } from "../shared/settings";
 import { nextSort, SORT_OPTIONS } from "../shared/sort";
 import { NewEntryRow } from "./new-entry-row";
 import { openFileLikePaseo } from "./open-file";
-import { buildRows, type FolderState, type Listing, pickSvg, type Row } from "./rows";
+import { iconCache, useIcons } from "./icons";
+import { buildRows, type FolderState, type Listing, pickSvg, pruneExpanded, type Row } from "./rows";
 import { isLightBackground } from "./theme";
 import { SearchBox, Toolbar } from "./toolbar";
 
 const ROW_HEIGHT = 24;
 const INDENT = 12;
 const ICON_SIZE = 16;
-/** How often open folders are listed again. Paseo gives plugins no file watcher. */
-const REFRESH_MS = 4000;
+const REFRESH_MS = 10_000;
 const SEARCH_DEBOUNCE_MS = 100;
-/** Matches MAX_ENTRIES in server/files.ts. */
 const MAX_ENTRIES = 5000;
 
-// Every field but `expanded` is optional, so tabs saved by older versions keep their state.
 const stateSchema = z.object({
   expanded: z.array(z.string()),
-  /** Paseo's own tree shows dotfiles until the eye hides them. */
   showHidden: z.boolean().optional(),
   sort: z.enum(SORT_OPTIONS).optional(),
 });
@@ -74,11 +71,8 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
   const display: DisplaySettings = settings.status === "ready" ? (settings.values as DisplaySettings) : DEFAULT_DISPLAY;
   const dimOpacity = display.dimIgnored ? 1 - display.dimStrength / 100 : 1;
 
-  // ---- Tree -------------------------------------------------------------------------------------
 
   const list = useRpc(listFolder);
-  // The root plus every expanded folder. A folder under a collapsed parent stays in `expanded` but
-  // is not listed while it is out of sight.
   const folders = useMemo(
     () => ["", ...state.expanded.filter((p) => ancestorsOf(p).every((a) => expanded.has(a)))],
     [state.expanded, expanded],
@@ -97,30 +91,28 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
     const q = listings[i];
     folderStates.set(path, { data: q?.data as Listing | undefined, error: q?.error ?? undefined, loading: q?.isLoading ?? true });
   });
-  const rows = buildRows(folderStates, {
-    expanded,
-    sort,
-    showHidden,
-    hideIgnored: display.hideIgnored,
-    light,
-    maxEntries: MAX_ENTRIES,
-  });
-  const rootListing = folderStates.get("")?.data;
+  const pruned = pruneExpanded(state.expanded, folderStates, showHidden);
+
+  const iconKeys: (string | undefined)[] = [PLAIN_FILE_ICON, PLAIN_FOLDER_ICON];
+  for (const f of folderStates.values()) for (const e of f.data?.entries ?? []) iconKeys.push(e.icon, e.iconOpen);
 
   const update = useCallback((patch: Partial<PanelState>) => setState({ ...state, ...patch }), [state, setState]);
+
+  useEffect(() => {
+    if (pruned !== state.expanded) update({ expanded: [...pruned] });
+  }, [pruned, state.expanded, update]);
 
   const toggleFolder = useCallback(
     (path: string) => {
       update({
         expanded: expanded.has(path)
-          ? state.expanded.filter((p) => !isWithin(p, path))
+          ? state.expanded.filter((p) => p !== path)
           : [...state.expanded, path],
       });
     },
     [expanded, state.expanded, update],
   );
 
-  /** Expands `path` and every folder above it. */
   const reveal = useCallback(
     (path: string) => {
       const next = new Set(state.expanded);
@@ -141,20 +133,35 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
     [layout, directory, toast],
   );
 
-  // ---- Search -----------------------------------------------------------------------------------
 
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebounced(query.trim(), SEARCH_DEBOUNCE_MS);
   const searching = query.trim() !== "";
   const search = useRpc(searchFiles);
+  const freshSearch = useRef(false);
   const results = useQuery({
     queryKey: ["material-files", "search", workspaceId, debouncedQuery, showHidden],
-    queryFn: () => search({ workspaceId, query: debouncedQuery, showHidden }),
+    queryFn: () => {
+      const fresh = freshSearch.current;
+      freshSearch.current = false;
+      return search({ workspaceId, query: debouncedQuery, showHidden, fresh });
+    },
     enabled: directory != null && debouncedQuery !== "",
     placeholderData: (previous) => previous,
   });
+  for (const m of results.data?.matches ?? []) iconKeys.push(m.icon);
+  useIcons(iconKeys);
+  const icons = iconCache();
+  const rows = buildRows(folderStates, {
+    expanded,
+    sort,
+    showHidden,
+    hideIgnored: display.hideIgnored,
+    light,
+    maxEntries: MAX_ENTRIES,
+    icons,
+  });
 
-  // ---- New file / folder ------------------------------------------------------------------------
 
   const [draft, setDraft] = useState<{ dir: boolean } | null>(null);
   const create = useRpc(createEntry);
@@ -168,7 +175,6 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
     try {
       const { path } = await creating.mutateAsync({ workspaceId, path: name, dir: draft.dir });
       setDraft(null);
-      // Show the new entry: its parents expand, and their listings are read again.
       const parent = parentOf(path);
       if (draft.dir) reveal(path);
       else if (parent) reveal(parent);
@@ -179,19 +185,18 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
     }
   };
 
-  // ---- Refresh ----------------------------------------------------------------------------------
 
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
     try {
+      if (searching) freshSearch.current = true;
       await Promise.all([...listings.map((q) => q.refetch()), ...(searching ? [results.refetch()] : [])]);
     } finally {
       setRefreshing(false);
     }
   };
 
-  // ---- Render -----------------------------------------------------------------------------------
 
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
@@ -245,7 +250,7 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
             }
             renderItem={({ item: m }) => {
               const folder = parentOf(m.path);
-              const svg = pickSvg(data, m.icon, light);
+              const svg = pickSvg(icons, m.icon, light);
               return (
                 <Pressable
                   accessibilityRole="button"
@@ -341,7 +346,7 @@ export function MaterialFilesPanel({ workspaceId, theme, tab }: PluginWorkspaceP
             <NewEntryRow
               theme={theme}
               dir={draft.dir}
-              svg={rootListing ? pickSvg(rootListing, draft.dir ? PLAIN_FOLDER_ICON : PLAIN_FILE_ICON, light) : undefined}
+              svg={pickSvg(icons, draft.dir ? PLAIN_FOLDER_ICON : PLAIN_FILE_ICON, light)}
               rowHeight={ROW_HEIGHT}
               busy={creating.isPending}
               onSubmit={(name) => void submitDraft(name)}

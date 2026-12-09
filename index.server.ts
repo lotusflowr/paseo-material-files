@@ -3,9 +3,10 @@ import { createWorkspaceEntry } from "./server/create";
 import { listWorkspaceFolder } from "./server/files";
 import { clearGitCache } from "./server/git";
 import { describeHost } from "./server/host";
+import { iconPayload } from "./server/icons";
 import { clearSearchCache, searchWorkspace } from "./server/search";
 import { clearWorkspaceCache, type Rooted, workspaceDirectory } from "./server/workspace";
-import { createEntry, hostInfo, listFolder, searchFiles } from "./shared/files";
+import { createEntry, fetchIcons, hostInfo, listFolder, searchFiles } from "./shared/files";
 import { displaySettings } from "./shared/settings";
 
 function withRoot<I extends { workspaceId: string }, O>(handler: (input: Rooted<I>) => Promise<O>) {
@@ -18,6 +19,7 @@ function withRoot<I extends { workspaceId: string }, O>(handler: (input: Rooted<
 export default function contribute(server: PluginServerContext) {
   server.registerSettings(displaySettings);
   server.handle(hostInfo, describeHost);
+  server.handle(fetchIcons, ({ keys }) => iconPayload(keys));
   server.handle(listFolder, withRoot(listWorkspaceFolder));
   server.handle(searchFiles, withRoot(searchWorkspace));
   server.handle(createEntry, withRoot(createWorkspaceEntry));

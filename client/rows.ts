@@ -1,10 +1,8 @@
-// Turns folder listings into the flat list of rows the tree draws. No React Native here, so the
-// tests can run it in Node.
 import type { Entry, IconPayload } from "../shared/files";
-import { joinPath } from "../shared/paths";
+import { baseName, isHiddenPath, joinPath, parentOf } from "../shared/paths";
 import { type SortOption, sortEntries } from "../shared/sort";
 
-export type Listing = IconPayload & { entries: Entry[]; truncated: boolean };
+export type Listing = { entries: Entry[]; truncated: boolean };
 
 export type FolderState = { data?: Listing; error?: unknown; loading: boolean };
 
@@ -19,9 +17,9 @@ export type RowOptions = {
   hideIgnored: boolean;
   light: boolean;
   maxEntries: number;
+  icons: IconPayload;
 };
 
-/** The SVG for an icon key, swapped for its light twin on a light theme. */
 export function pickSvg(payload: IconPayload, key: string, light: boolean): string | undefined {
   const twin = light ? payload.light[key] : undefined;
   return (twin && payload.icons[twin]) || payload.icons[key];
@@ -31,7 +29,6 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Depth-first rows for the root ("") and every expanded folder whose listing is loaded. */
 export function buildRows(folders: ReadonlyMap<string, FolderState>, options: RowOptions): Row[] {
   const rows: Row[] = [];
   const walk = (path: string, depth: number) => {
@@ -62,7 +59,7 @@ export function buildRows(folders: ReadonlyMap<string, FolderState>, options: Ro
         entry,
         depth,
         open,
-        svg: pickSvg(folder.data, key, options.light),
+        svg: pickSvg(options.icons, key, options.light),
       });
       if (open) walk(child, depth + 1);
     }
@@ -78,4 +75,19 @@ export function buildRows(folders: ReadonlyMap<string, FolderState>, options: Ro
   };
   walk("", 0);
   return rows;
+}
+
+export function pruneExpanded(
+  expanded: readonly string[],
+  folders: ReadonlyMap<string, FolderState>,
+  showHidden: boolean,
+): readonly string[] {
+  const kept = expanded.filter((path) => {
+    if (!showHidden && isHiddenPath(path)) return false;
+    const parent = folders.get(parentOf(path));
+    if (!parent?.data || parent.error || parent.loading) return true;
+    const name = baseName(path);
+    return parent.data.entries.some((e) => e.dir && e.name === name);
+  });
+  return kept.length === expanded.length ? expanded : kept;
 }

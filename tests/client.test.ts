@@ -15,12 +15,12 @@ const entry = (name: string, dir: boolean, extra: Partial<Entry> = {}): Entry =>
   ...extra,
 });
 
-const listing = (entries: Entry[], truncated = false): Listing => ({
-  entries,
-  truncated,
+const icons = {
   icons: { file: "<svg>file</svg>", folder: "<svg>folder</svg>", "folder-open": "<svg>open</svg>", next: "<svg>dark</svg>", next_light: "<svg>light</svg>" },
   light: { next: "next_light" },
-});
+};
+
+const listing = (entries: Entry[], truncated = false): Listing => ({ entries, truncated });
 
 const options = {
   expanded: new Set<string>(),
@@ -29,6 +29,7 @@ const options = {
   hideIgnored: false,
   light: false,
   maxEntries: 5000,
+  icons,
 };
 
 describe("buildRows", () => {
@@ -69,7 +70,7 @@ describe("buildRows", () => {
   });
 
   test("pickSvg swaps in the light twin only on light themes", () => {
-    const l = listing([]);
+    const l = icons;
     assert.equal(pickSvg(l, "next", false), "<svg>dark</svg>");
     assert.equal(pickSvg(l, "next", true), "<svg>light</svg>");
     assert.equal(pickSvg(l, "file", true), "<svg>file</svg>");

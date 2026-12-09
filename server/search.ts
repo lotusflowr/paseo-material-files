@@ -5,7 +5,7 @@ import { SEARCH_LIMIT, type searchFiles } from "../shared/files";
 import { ancestorsOf, baseName, isHiddenPath, joinPath } from "../shared/paths";
 import { type Candidate, rankMatches } from "../shared/search";
 import { gitFileList } from "./git";
-import { fileIcon, folderIcons, iconPayload } from "./icons";
+import { fileIcon, folderIcons } from "./icons";
 import { type Rooted, resolveReal } from "./workspace";
 
 const INDEX_TTL_MS = 5_000;
@@ -51,10 +51,10 @@ async function buildIndex(root: string): Promise<Index> {
   return fromGit(files.slice(0, MAX_GIT_PATHS), dirs, files.length > MAX_GIT_PATHS);
 }
 
-function indexFor(root: string): Promise<Index> {
+function indexFor(root: string, fresh: boolean): Promise<Index> {
   const now = Date.now();
   const hit = cache.get(root);
-  if (hit && now - hit.at < INDEX_TTL_MS) return hit.index;
+  if (hit && !fresh && now - hit.at < INDEX_TTL_MS) return hit.index;
   const index = buildIndex(root);
   cache.set(root, { at: now, index });
   index.catch(() => cache.delete(root));
@@ -69,13 +69,14 @@ export async function searchWorkspace({
   root,
   query,
   showHidden,
+  fresh = false,
 }: Rooted<RpcInput<typeof searchFiles>>): Promise<RpcOutput<typeof searchFiles>> {
   const folder = await resolveReal(root, "");
-  const index = await indexFor(folder);
+  const index = await indexFor(folder, fresh);
   const visible = showHidden ? index.candidates : index.candidates.filter((c) => !isHiddenPath(c.path));
   const matches = rankMatches(visible, query, SEARCH_LIMIT).map((c) => ({
     ...c,
     icon: c.dir ? folderIcons(baseName(c.path)).icon : fileIcon(baseName(c.path)),
   }));
-  return { matches, truncated: index.truncated, ...iconPayload(matches.map((m) => m.icon)) };
+  return { matches, truncated: index.truncated };
 }

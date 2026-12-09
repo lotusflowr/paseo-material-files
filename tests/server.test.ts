@@ -96,7 +96,8 @@ describe("listing a repository folder", () => {
     assert.equal(byName.dist.ignored, true);
     assert.equal(byName["debug.log"].ignored, true);
     assert.equal(byName.src.ignored, false);
-    for (const key of ["file", "folder", "claude", "folder-src", "folder-src-open"]) assert.ok(r.icons[key], key);
+    const payload = iconPayload(["file", "folder", ...r.entries.flatMap((e) => [e.icon, e.iconOpen])]);
+    for (const key of ["file", "folder", "claude", "folder-src", "folder-src-open"]) assert.ok(payload.icons[key], key);
   });
 
   test("lists a subfolder and refuses to leave the workspace", async () => {
@@ -130,7 +131,7 @@ describe("search", () => {
 
     const r = await searchWorkspace({ root, query: "panel", showHidden: false });
     assert.deepEqual(r.matches.map((m) => m.path), ["src/panel.tsx", "notes/panel-ideas.md"]);
-    assert.ok(r.icons[r.matches[0].icon]);
+    assert.ok(iconPayload([r.matches[0].icon]).icons[r.matches[0].icon]);
 
     const withHidden = await searchWorkspace({ root, query: "panel", showHidden: true });
     assert.ok(withHidden.matches.some((m) => m.path === ".hidden/panel.txt"));

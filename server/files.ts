@@ -1,9 +1,9 @@
 import { lstat, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
-import { type Entry, type listFolder, PLAIN_FILE_ICON, PLAIN_FOLDER_ICON } from "../shared/files";
+import type { Entry, listFolder } from "../shared/files";
 import { ignoredNames } from "./git";
-import { fileIcon, folderIcons, iconPayload } from "./icons";
+import { fileIcon, folderIcons } from "./icons";
 import { type Rooted, resolveReal } from "./workspace";
 
 export const MAX_ENTRIES = 5000;
@@ -45,9 +45,5 @@ export async function listWorkspaceFolder({
     ignored: ignored.has(f.name),
     ...(f.dir ? folderIcons(f.name) : { icon: fileIcon(f.name) }),
   }));
-  return {
-    entries,
-    truncated,
-    ...iconPayload([PLAIN_FILE_ICON, PLAIN_FOLDER_ICON, ...entries.flatMap((e) => [e.icon, e.iconOpen])]),
-  };
+  return { entries, truncated };
 }

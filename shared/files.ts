@@ -24,7 +24,7 @@ export const listFolder = defineRpc({
     workspaceId: z.string(),
     path: z.string(),
   }),
-  output: iconPayload.extend({
+  output: z.object({
     entries: z.array(entrySchema),
     truncated: z.boolean(),
   }),
@@ -41,8 +41,9 @@ export const searchFiles = defineRpc({
     workspaceId: z.string(),
     query: z.string(),
     showHidden: z.boolean(),
+    fresh: z.boolean().optional(),
   }),
-  output: iconPayload.extend({
+  output: z.object({
     matches: z.array(
       z.object({
         path: z.string(),
@@ -62,6 +63,14 @@ export const createEntry = defineRpc({
     dir: z.boolean(),
   }),
   output: z.object({ path: z.string() }),
+});
+
+export const MAX_ICON_KEYS = 2000;
+
+export const fetchIcons = defineRpc({
+  name: "materialfiles.icons",
+  input: z.object({ keys: z.array(z.string()).max(MAX_ICON_KEYS) }),
+  output: iconPayload,
 });
 
 export const hostInfo = defineRpc({
