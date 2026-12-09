@@ -1,5 +1,3 @@
-// Workspace-relative paths. Everything the client and the RPCs exchange uses "/" separators and no
-// leading "./"; "" is the workspace root.
 
 export function joinPath(parent: string, name: string): string {
   return parent ? `${parent}/${name}` : name;
@@ -14,34 +12,26 @@ export function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** Every folder above `path`, outermost first: "a/b/c" → ["a", "a/b"]. */
 export function ancestorsOf(path: string): string[] {
   const out: string[] = [];
   for (let i = path.indexOf("/"); i !== -1; i = path.indexOf("/", i + 1)) out.push(path.slice(0, i));
   return out;
 }
 
-/** True when `path` is `folder` or inside it. */
 export function isWithin(path: string, folder: string): boolean {
   return folder === "" || path === folder || path.startsWith(`${folder}/`);
 }
 
-/** A dotfile or anything inside a dot folder, as Paseo's own Files tree defines "hidden". */
 export function isHiddenPath(path: string): boolean {
   return path.split("/").some((segment) => segment.startsWith(".") && segment !== "." && segment !== "..");
 }
 
-/**
- * Turns a path from a Paseo file tab (relative, or absolute under `root`) into a workspace-relative
- * path. Returns null for an absolute path outside `root`.
- */
 export function toWorkspacePath(root: string | null, path: string): string | null {
   const p = path.replace(/\\/g, "/");
   const absolute = /^([a-zA-Z]:)?\//.test(p);
   if (!absolute) return p.replace(/^(\.\/)+/, "").replace(/\/+$/, "");
   if (!root) return null;
   const r = root.replace(/\\/g, "/").replace(/\/+$/, "");
-  // Windows paths compare case-insensitively; a drive letter marks one.
   const windows = /^[a-zA-Z]:/.test(r);
   const same = (a: string, b: string) => (windows ? a.toLowerCase() === b.toLowerCase() : a === b);
   if (same(p, r)) return "";
@@ -51,10 +41,6 @@ export function toWorkspacePath(root: string | null, path: string): string | nul
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
-/**
- * Checks a name typed for a new file or folder. It may contain "/" to create nested folders.
- * Returns an error message, or null when the name is usable.
- */
 export function validateNewEntryName(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return "Enter a name";
@@ -69,4 +55,26 @@ export function validateNewEntryName(name: string): string | null {
     if (/[. ]$/.test(segment)) return "A name can't end with a dot or a space";
   }
   return null;
+}
+
+export function absolutePath(directory: string, path: string, separator: string): string {
+  if (!path) return directory;
+  const base = directory.replace(/[\\/]+$/, "");
+  return `${base}${separator}${path.split("/").join(separator)}`;
+}
+
+const encodeSegments = (path: string) => path.split("/").map(encodeURIComponent).join("/");
+
+export function vscodeFileUrl(absPath: string): string {
+  const windows = /^[a-zA-Z]:([\\/]|$)/.test(absPath) || absPath.startsWith("\\\\");
+  const p = windows ? absPath.replace(/\\/g, "/") : absPath;
+  if (p.startsWith("//")) return `vscode://file//${encodeSegments(p.slice(2))}`;
+  const drive = /^([a-zA-Z]):(\/.*)?$/.exec(p);
+  if (drive) return `vscode://file/${drive[1]}:${encodeSegments(drive[2] ?? "/")}`;
+  return `vscode://file${encodeSegments(p)}`;
+}
+
+export function renamePrefix(path: string, from: string, to: string): string {
+  if (path === from) return to;
+  return path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : path;
 }

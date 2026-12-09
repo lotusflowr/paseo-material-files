@@ -65,6 +65,21 @@ export const createEntry = defineRpc({
   output: z.object({ path: z.string() }),
 });
 
+const entryPath = z.object({ workspaceId: z.string(), path: z.string() });
+const pathResult = z.object({ path: z.string() });
+
+export const renameEntry = defineRpc({
+  name: "materialfiles.rename",
+  input: entryPath.extend({ newName: z.string() }),
+  output: pathResult,
+});
+
+export const duplicateEntry = defineRpc({ name: "materialfiles.duplicate", input: entryPath, output: pathResult });
+
+export const deleteEntry = defineRpc({ name: "materialfiles.delete", input: entryPath, output: pathResult });
+
+export const revealEntry = defineRpc({ name: "materialfiles.reveal", input: entryPath, output: z.object({}) });
+
 export const MAX_ICON_KEYS = 2000;
 
 export const fetchIcons = defineRpc({

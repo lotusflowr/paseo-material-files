@@ -2,46 +2,68 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { validateNewEntryName } from "../shared/paths";
+import { initialSelection } from "./rows";
 
-export type NewEntryRowProps = {
+export type EntryNameRowProps = {
   theme: PluginTheme;
-  dir: boolean;
-  /** The SVG of a plain file or folder icon, for the row being typed. */
   svg?: string;
   rowHeight: number;
+  paddingLeft: number;
+  initialName?: string;
+  dir: boolean;
+  placeholder: string;
+  label: string;
   busy: boolean;
+  validate: (name: string) => string | null;
   onSubmit: (name: string) => void;
   onCancel: () => void;
 };
 
-/** The name box Paseo shows at the top of the tree for New file / New folder. */
-export function NewEntryRow({ theme, dir, svg, rowHeight, busy, onSubmit, onCancel }: NewEntryRowProps) {
-  const [name, setName] = useState("");
-  const problem = name ? validateNewEntryName(name) : null;
+export function EntryNameRow({
+  theme,
+  svg,
+  rowHeight,
+  paddingLeft,
+  initialName = "",
+  dir,
+  placeholder,
+  label,
+  busy,
+  validate,
+  onSubmit,
+  onCancel,
+}: EntryNameRowProps) {
+  const [name, setName] = useState(initialName);
+  const [selection, setSelection] = useState(() => initialSelection(initialName, dir));
+  const problem = name ? validate(name) : null;
   const submit = () => {
     if (busy) return;
-    if (!name.trim()) return onCancel();
+    if (!name.trim() || name === initialName) return onCancel();
     if (!problem) onSubmit(name);
   };
   return (
     <View>
-      <View style={{ height: rowHeight, flexDirection: "row", alignItems: "center", paddingLeft: 24, paddingRight: 8 }}>
+      <View style={{ height: rowHeight, flexDirection: "row", alignItems: "center", paddingLeft, paddingRight: 8 }}>
         <View style={{ width: 16, height: 16 }}>{svg ? <Icon icon={{ svg }} size={16} /> : null}</View>
         <TextInput
           autoFocus
           value={name}
-          onChangeText={setName}
+          onChangeText={(text) => {
+            setSelection(undefined);
+            setName(text);
+          }}
+          selection={selection}
+          onSelectionChange={() => setSelection(undefined)}
           editable={!busy}
-          placeholder={dir ? "Folder name" : "File name"}
+          placeholder={placeholder}
           placeholderTextColor={theme.colors.foregroundMuted}
-          accessibilityLabel={dir ? "New folder name" : "New file name"}
+          accessibilityLabel={label}
           autoCapitalize="none"
           autoCorrect={false}
           spellCheck={false}
           onSubmitEditing={submit}
           onBlur={() => {
-            if (!name.trim() && !busy) onCancel();
+            if ((!name.trim() || name === initialName) && !busy) onCancel();
           }}
           onKeyPress={(e) => {
             if (e.nativeEvent.key === "Escape") onCancel();
@@ -61,7 +83,9 @@ export function NewEntryRow({ theme, dir, svg, rowHeight, busy, onSubmit, onCanc
         />
       </View>
       {problem ? (
-        <Text style={{ color: theme.colors.statusDanger, fontSize: 12, paddingLeft: 46, paddingRight: 8, paddingBottom: 4 }}>
+        <Text
+          style={{ color: theme.colors.statusDanger, fontSize: 12, paddingLeft: paddingLeft + 22, paddingRight: 8, paddingBottom: 4 }}
+        >
           {problem}
         </Text>
       ) : null}

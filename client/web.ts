@@ -1,18 +1,8 @@
 import { Platform } from "react-native";
 
-// This plugin typechecks without the DOM library. Declare only what this module uses.
 declare const localStorage: { getItem(key: string): string | null } | undefined;
 
-/**
- * Paseo's Settings → Layout → Open location → "Explorer Files" choice: true for "On the side".
- *
- * Paseo gives plugins no API for this preference, so this reads the app's own settings record
- * (`@paseo:app-settings` → `openInSidePane.explorerFiles`, as of Paseo 0.20), falling back to the
- * pre-migration `@paseo:settings` record, as the better-paseo plugin does. It is not a public
- * contract: if the key or shape changes, this returns false and files open in the main panel.
- * Paseo only opens beside in split-pane layouts and ignores the preference on phones and tablets,
- * so native returns false without reading device storage.
- */
+// CAVEAT: no plugin API for Open location; reads Paseo's private settings record, false if it changes.
 export function prefersFilesOnSide(): boolean {
   if (Platform.OS !== "web") return false;
   for (const key of ["@paseo:app-settings", "@paseo:settings"]) {
@@ -21,9 +11,55 @@ export function prefersFilesOnSide(): boolean {
       if (!raw) continue;
       const settings = JSON.parse(raw) as { openInSidePane?: { explorerFiles?: unknown } };
       return settings.openInSidePane?.explorerFiles === true;
-    } catch {
-      // Unreadable record: try the next one.
-    }
+    } catch {}
   }
   return false;
+}
+
+declare const document:
+  | {
+      addEventListener(type: "keydown", listener: (event: { key: string }) => void): void;
+      removeEventListener(type: "keydown", listener: (event: { key: string }) => void): void;
+      addEventListener(type: "pointerdown", listener: (event: { target: unknown }) => void, capture: boolean): void;
+      removeEventListener(type: "pointerdown", listener: (event: { target: unknown }) => void, capture: boolean): void;
+    }
+  | undefined;
+
+type WebContextMenuEvent = {
+  nativeEvent: { pageX: number; pageY: number };
+  preventDefault(): void;
+  stopPropagation(): void;
+};
+
+export type MenuPoint = { x: number; y: number };
+
+export function contextMenuProps(handler: (point: MenuPoint) => void): object {
+  if (Platform.OS !== "web") return {};
+  return {
+    onContextMenu: (event: WebContextMenuEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      handler({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
+    },
+  };
+}
+
+export function onEscapeKey(handler: () => void): () => void {
+  if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
+  const listener = (event: { key: string }) => {
+    if (event.key === "Escape") handler();
+  };
+  document.addEventListener("keydown", listener);
+  return () => document.removeEventListener("keydown", listener);
+}
+
+export function onPressOutside(inside: () => unknown, handler: () => void): () => void {
+  if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
+  const listener = (event: { target: unknown }) => {
+    const node = inside() as { contains?: (target: unknown) => boolean } | null;
+    if (typeof node?.contains !== "function" || node.contains(event.target)) return;
+    handler();
+  };
+  document.addEventListener("pointerdown", listener, true);
+  return () => document.removeEventListener("pointerdown", listener, true);
 }

@@ -40,7 +40,7 @@ describe("buildRows", () => {
     ]);
     const rows = buildRows(folders, { ...options, expanded: new Set(["src"]) });
     assert.deepEqual(
-      rows.map((r) => (r.kind === "entry" ? `${r.depth}:${r.path}:${r.svg}` : r.text)),
+      rows.map((r) => (r.kind === "entry" ? `${r.depth}:${r.path}:${r.svg}` : r.kind === "note" ? r.text : r.key)),
       ["0:src:<svg>open</svg>", "1:src/b.ts:<svg>file</svg>", "0:a.ts:<svg>file</svg>"],
     );
   });
