@@ -58,7 +58,7 @@ The plugin makes no network requests and sends nothing off the daemon host. The 
 
 ## Platforms
 
-Supported on macOS, Linux and Windows daemons, with Paseo 0.20.2 or later. Tested by hand on the Windows desktop app; the macOS and Linux daemons are covered by automated tests only. The panel uses React Native components only and is written for desktop, web, iOS and Android, but the browser, iOS and Android apps have not been tested by hand.
+Supported on macOS, Linux and Windows daemons, with Paseo 0.20.2 or later. Tested by hand in the Windows desktop app and the web app (Chrome) against a Windows daemon; the macOS and Linux daemons are covered by automated tests only. The panel uses React Native components only and is written for iOS and Android too, but those apps have not been tested by hand.
 
 - On Linux, Reveal needs a desktop session (`DISPLAY` or `WAYLAND_DISPLAY` on the daemon) and an `xdg-open` on `PATH`.
 - On Windows, duplicating a folder that holds symbolic links needs Developer Mode; junctions are copied as junctions without it. Windows can't tell a junction from a folder symbolic link with an absolute target, so such links are copied as junctions.
