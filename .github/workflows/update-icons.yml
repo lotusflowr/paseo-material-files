@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -14,14 +16,16 @@ concurrency:
 
 jobs:
   prepare:
-    if: github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     outputs:
       action: ${{ steps.decide.outputs.action }}
       version: ${{ steps.decide.outputs.version }}
     steps:
+      # Always main: a tag publishes only when it is main's latest commit.
       - uses: actions/checkout@v7
         with:
+          ref: main
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
@@ -78,7 +82,9 @@ jobs:
 
   test:
     needs: prepare
-    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.action == 'update'
+    if: >-
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+      (needs.prepare.outputs.action == 'update' || needs.prepare.outputs.action == 'publish')
     strategy:
       fail-fast: false
       matrix:
@@ -86,11 +92,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - uses: actions/download-artifact@v8
+      - if: needs.prepare.outputs.action == 'update'
+        uses: actions/download-artifact@v8
         with:
           name: icons
       - run: npm ci
@@ -101,15 +110,16 @@ jobs:
   publish:
     needs: [prepare, test]
     if: >-
-      !cancelled() && github.ref == 'refs/heads/main' &&
-      (needs.prepare.outputs.action == 'publish' ||
-      (needs.prepare.outputs.action == 'update' && needs.test.result == 'success'))
+      !cancelled() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+      needs.test.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -133,7 +143,7 @@ jobs:
 
   report:
     needs: [prepare, test, publish]
-    if: failure() && github.ref == 'refs/heads/main'
+    if: failure() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       issues: write

@@ -70,11 +70,11 @@ git diff --stat
 
 ## Releases
 
-The `Update icons` workflow (`.github/workflows/update-icons.yml`) runs every Monday on `main`, or by hand under Actions. It publishes to npm through trusted publishing with provenance. No npm token is stored. `scripts/release-state.mjs` picks the action:
+The `Update icons` workflow (`.github/workflows/update-icons.yml`) runs every Monday on `main`, on every `v*` tag push, or by hand under Actions. It always works on `main`: a tag publishes only when it marks `main`'s latest commit. It publishes to npm through trusted publishing with provenance. No npm token is stored. `scripts/release-state.mjs` picks the action:
 
 | State | Action |
 | --- | --- |
-| `package.json`'s version isn't on npm, and `main`'s latest commit is tagged `v<version>` | Publishes that commit |
+| `package.json`'s version isn't on npm, and `main`'s latest commit is tagged `v<version>` | Tests on Ubuntu, macOS and Windows, then publishes that commit |
 | `main`'s latest commit is the latest release, and material-icon-theme has a newer one | Rebuilds the icons, tests on Ubuntu, macOS and Windows, bumps the patch version, then commits, tags, pushes and publishes |
 | `main` has unreleased commits, and material-icon-theme has a newer release | Fails. Release by hand to resume icon updates |
 | Anything else | Nothing |
@@ -86,10 +86,9 @@ The `Update icons` workflow (`.github/workflows/update-icons.yml`) runs every Mo
 Release by hand:
 
 1. Run `npm version patch --no-git-tag-version`.
-2. Commit, tag `v<version>`, and push the commit and the tag.
-3. Start the `Update icons` workflow under Actions.
+2. Commit, tag `v<version>`, and push both at once: `git push --atomic origin main v<version>`. The tag push starts the publish.
 
-Each npm release gets an update PR in the Paseo plugin registry. The registry listing changes after review.
+The Paseo plugin registry checks npm twice a day (05:17 and 17:17 UTC) and opens an update PR for each new release. The listing changes after review.
 
 The screenshots in `assets/` show a demo repository in the web app, in English with the dark theme. Retake them when the panel changes, with no private paths visible. The first image in `paseo-plugin.json`'s `media` is the registry card's thumbnail. `assets/banner.png` is drawn from the bundled icons.
 
