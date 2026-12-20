@@ -1,74 +1,93 @@
-Material Files adds a file tree to the Explorer that shows [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) icons, the colored file and folder icons from VS Code. Folders such as `src`, `tests`, `hooks` or `.claude` get their own folder icons, and files are matched by full name (`CLAUDE.md`, `.gitignore`, `package.json`) before extension (`d.ts`, `ts`). It sits beside Paseo's built-in Files tab and does not replace it, and it can also be opened as a tab in the main area.
+Material Files adds a file tree to the Explorer with [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) icons, the colored file and folder icons from VS Code. Open it from the Explorer's tab menu as **Material Files**. It sits beside Paseo's Files tab and can also open as a tab in the main area.
 
-## Using it
+Folders such as `src`, `tests` or `.claude` get their own icons. Files match by full name (`CLAUDE.md`, `package.json`) before extension (`d.ts`, `ts`). Light themes use an icon's light variant where one exists.
 
-Open it from the Explorer's tab menu as **Material Files**. The toolbar matches Paseo's own Files tab:
+## Requirements
 
-- **Sort** cycles between name, last modified and size, with folders first.
-- **New file** and **New folder** create an empty file or folder at the workspace root. A name with `/` creates the folders in between. Nothing is ever overwritten.
-- **Hidden files** shows or hides dotfiles and dot folders.
-- **Refresh** reads the open folders again. Open folders are also read every 10 seconds while the panel is mounted.
-- **Search files** finds files and folders anywhere in the workspace by name or path, including scattered letters (`mfp` finds `material-files-panel`).
+- Paseo 0.20.2 or later, with a macOS, Linux or Windows daemon.
+- Tested by hand in the Windows desktop app and the web app (Chrome), on a Windows daemon. Automated tests cover macOS, Linux and Windows daemons. The iOS and Android apps are untested.
+- Reveal on Linux needs a desktop session (`DISPLAY` or `WAYLAND_DISPLAY`) and `xdg-open` on `PATH`.
 
-Clicking a file opens it the way Paseo's own tree does: an open tab is reused, the file replaces the target pane's active tab when that tab is an unmodified file, and **Settings → Layout → Open location → Explorer Files** decides between the main panel and the side pane on desktop and web.
+## Toolbar
 
-On light themes, icons that have a light variant use it.
+The toolbar matches Paseo's Files tab.
+
+| Button | Action |
+| --- | --- |
+| Sort | Name, last modified or size, folders first |
+| New file, New folder | Creates an empty one at the workspace root. `a/b` creates `a` too |
+| Hidden files | Shows or hides dotfiles and dot folders |
+| Refresh | Reads open folders again. The panel does this every 10 s on its own |
+| Search files | Finds files and folders by name or path. `mfp` finds `material-files-panel` |
+
+Files open the way Paseo's Files tab opens them. An open tab is reused, and an unmodified file tab gets replaced. On desktop and web, **Settings → Layout → Open location → Explorer Files** picks the main panel or the side pane.
 
 ## Right-click menu
 
-Right-click a row or the empty area below the tree, or long-press a row on a touch screen. On phones and narrow windows the menu opens as a sheet.
+Right-click a row or the empty space below the tree. On touch screens, long-press a row. Phones and narrow windows show the menu as a sheet.
 
-- **Folders:** New file, New folder (inside that folder), Open in VS Code, Copy path, Copy relative path, Reveal, Rename, Duplicate, Delete.
-- **Files:** Open to side, Copy path, Copy relative path, Reveal, Rename, Duplicate, Delete.
-- **Empty area:** New file, New folder, Open in VS Code (the workspace), Copy path, Reveal.
+| Target | Actions |
+| --- | --- |
+| Folder | New file, New folder, Open in VS Code, Copy path, Copy relative path, Reveal, Rename, Duplicate, Delete |
+| File | Open to side, Copy path, Copy relative path, Reveal, Rename, Duplicate, Delete |
+| Empty space | New file, New folder, Open in VS Code, Copy path, Reveal |
 
-What each action does:
+On a folder, New file and New folder create inside it. Empty space acts on the workspace.
 
-- **Rename** edits the name in place. A file or folder that git tracks is renamed with `git mv`, including a rename that only changes letter case, so git records it as a rename; anything else is renamed directly. An existing name is never overwritten.
-- **Duplicate** makes `name copy`, then `name copy 2` and so on, next to the original. Links inside a copied folder are copied as links, never followed; on Windows a folder holding a link that points outside the workspace can't be duplicated (see Platforms).
-- **Delete** asks for confirmation first, then deletes permanently. It does not use the Recycle Bin or Trash, and it cannot be undone. A folder is deleted with everything in it; a link is removed without touching what it points to.
-- **Copy path** copies the absolute path as the daemon's operating system writes it. **Copy relative path** copies the path inside the workspace.
-- **Reveal** (Reveal in Explorer, Reveal in Finder, or Open containing folder on Linux) opens the file manager on the daemon's machine.
-- **Open in VS Code** opens a `vscode://file/…` link on the machine running the app, after Paseo's consent prompt.
+| Action | What it does |
+| --- | --- |
+| Delete | Deletes permanently after asking, without the Recycle Bin or Trash. A folder goes with everything in it. A link goes without its target |
+| Rename | Edits the name in place. Git-tracked entries are renamed with `git mv`, case-only renames included, so git records a rename |
+| Duplicate | Creates `name copy`, then `name copy 2`, next to the original |
+| Copy path | Copies the absolute path on the daemon |
+| Copy relative path | Copies the path inside the workspace |
+| Reveal | Opens the file manager on the daemon's machine. Desktop app only |
+| Open in VS Code | Opens a `vscode://file/…` link on the app's machine, after Paseo's consent prompt. Desktop app only |
 
-**Open in VS Code** and **Reveal** appear only in the desktop app. Both need the daemon to run on the same machine as the app: against a remote daemon, Open in VS Code points at a path that only exists on the daemon's machine, and Reveal opens a window there. Failures show an error message.
+New file, New folder, Rename and Duplicate never overwrite an existing name. Reveal and Open in VS Code work only when the daemon runs on the same machine as the app.
 
 ## Settings
 
-**Settings → Plugins → Material Files** controls gitignored files:
+**Settings → Plugins → Material Files** has two options for gitignored files:
 
-- Hide them from the tree (off by default).
-- Dim them while they are shown (on by default), at 20–80% strength, either the whole row or only the name.
+- Hide them. Off by default.
+- Dim them. On by default, at 20 to 80%, for the whole row or only the name.
 
-Settings are stored on the daemon, so every app connected to it shares them. Sort order, hidden files and expanded folders are remembered per tab.
+The daemon stores the settings, so every connected app shares them. Each tab remembers its sort order, hidden files and open folders.
 
 ## What it reads, writes and runs
 
-Everything runs on the daemon host, inside the workspace directory Paseo has for the workspace. The daemon looks that directory up itself and refuses any path that would leave it. Links can't lead outside the workspace: listing, creating, duplicating or revealing through a symbolic link or junction that points outside is refused, and so is going through a broken link, while rename and delete act on the link itself. A folder listing shows a link that points inside the workspace as what it points to. A link that points outside the workspace, or nowhere, is shown as the link itself: a file of size 0 with the link's own modification time, which doesn't expand.
+Everything runs on the daemon, inside the workspace folder. The daemon refuses any path that leaves it.
 
-- **Reads** folder listings, sizes and modification times of the folders you open, and the workspace's file list for search.
-- **Writes** only when you use New file, New folder, Rename, Duplicate or Delete, as described above.
-- **Runs these programs**, each from its full path and without a shell. They are found only in folders on the daemon's `PATH` that are absolute, never in the workspace or the current folder, and started from the system temp folder:
-  - `git`, with `-C <folder>`: `rev-parse` to detect a repository, `check-ignore` to mark gitignored entries, `ls-files` for search and to see whether a file is tracked, and `mv` for Rename. Read-only calls are stopped after a few seconds; `git mv` is never stopped, so it can't leave a lock file behind. Every variable whose name starts with `GIT_` (such as `GIT_DIR`, `GIT_INDEX_FILE` or `GIT_CONFIG_COUNT`, in any letter case on Windows) is removed from git's environment. When git is missing or fails, the folder counts as not a repository. Whether a folder is in a repository, and which of its entries git ignores, is remembered for up to 30 seconds, so a `.gitignore` change or a new or removed repository can take that long to show in the tree.
-  - On macOS, when git is Apple's `/usr/bin/git`, `/usr/bin/xcode-select -p` runs once first. If the developer tools are missing, git is skipped, so no install dialog appears.
-  - For Reveal: `explorer.exe` from the Windows folder, `/usr/bin/open -R` on macOS, or `xdg-open` with the containing folder on Linux.
-- **Reads one Paseo app setting** on desktop and web: the Explorer Files open location, from the app's local settings record. Paseo has no plugin API for it; if the record can't be read, files open in the main panel.
+| Access | Detail |
+| --- | --- |
+| Reads | Listings, sizes and modification times of open folders, and the file list for search |
+| Writes | Only through New file, New folder, Rename, Duplicate and Delete |
+| Network | None. The icons are bundled |
+| Programs | `git` (`rev-parse`, `check-ignore`, `ls-files`, `mv`), and `explorer.exe`, `open -R` or `xdg-open` for Reveal |
 
-The plugin makes no network requests and sends nothing off the daemon host. The icons are bundled.
+- Programs run from absolute folders on the daemon's `PATH`, never from the workspace, and without a shell.
+- Git runs with every `GIT_*` environment variable removed. Without git, a folder counts as not a repository.
+- On macOS, when git is Apple's `/usr/bin/git` and the developer tools are missing, the plugin skips git, so no install dialog appears.
+- Git results are cached for 30 s. A `.gitignore` change can take that long to show.
+- On desktop and web, the app reads one Paseo setting: the Explorer Files open location. Plugins have no API for it. If it can't be read, files open in the main panel.
 
-## Platforms
+## Links
 
-Supported on macOS, Linux and Windows daemons, with Paseo 0.20.2 or later. Tested by hand in the Windows desktop app and the web app (Chrome) against a Windows daemon; the macOS and Linux daemons are covered by automated tests only. The panel uses React Native components only and is written for iOS and Android too, but those apps have not been tested by hand.
-
-- On Linux, Reveal needs a desktop session (`DISPLAY` or `WAYLAND_DISPLAY` on the daemon) and an `xdg-open` on `PATH`.
-- On Windows, duplicating a folder that holds symbolic links needs Developer Mode; junctions are copied as junctions without it. Windows can't tell a junction from a folder symbolic link with an absolute target, so such links are copied as junctions.
-- On Windows, a link can't be copied without reading what it points to, so duplicating a folder is refused, before anything is copied, when a link inside it points outside the workspace or nowhere. The message names the link.
+- A link that points inside the workspace shows as its target.
+- A link that points outside the workspace, or nowhere, shows as a file in muted italics with a link mark. Paseo's Files tab hides these.
+- Clicking such a link shows why it can't open. Its menu has Copy path, Copy relative path, Rename and Delete.
+- Listing, creating, duplicating or revealing through such a link is refused.
+- Rename and Delete act on the link itself. Duplicate copies links as links.
 
 ## Limits
 
-- Folders with more than 5,000 entries show the first 5,000.
-- Search reads up to 200,000 paths from git, or 50,000 when walking a folder outside a repository.
-- In a repository, search lists only files git doesn't ignore, skips empty folders, and shows nested repositories and submodules as folders without searching inside them. When git is unavailable, search walks the folder instead, skipping `node_modules` and `.git`, and includes ignored files.
-- Names that contain `\` are shown but can't be renamed, duplicated, deleted or revealed.
-- Renaming a file doesn't retarget its open tab.
-- There is no drag and drop, no keyboard navigation in the tree, and no git status colors.
+- Folders show at most 5,000 entries.
+- Search covers up to 200,000 paths in a repository, 50,000 outside one.
+- In a repository, search skips gitignored files, empty folders, and the inside of nested repositories and submodules.
+- Without git, search skips `node_modules` and `.git` and includes ignored files.
+- Names containing `\` can't be renamed, duplicated, deleted or revealed.
+- Renaming a file doesn't update its open tab.
+- On Windows, duplicating a folder with symbolic links needs Developer Mode. Junctions copy without it, and folder symbolic links with an absolute target copy as junctions.
+- On Windows, Duplicate refuses a folder holding a link that points outside the workspace or nowhere. The error names the link.
+- No drag and drop, keyboard navigation or git status colors.

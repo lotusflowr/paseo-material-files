@@ -3,7 +3,7 @@
   "name": "Material Files",
   "description": "A file tree in the Explorer with Material Icon Theme icons, search, sorting and a right-click menu to create, rename, duplicate and permanently delete files.",
   "icon": "assets/icon.png",
-  "media": ["assets/screenshot.png", "assets/screenshot-tree.png", "assets/banner.png"],
+  "media": ["assets/banner.png", "assets/screenshot.png", "assets/screenshot-tree.png"],
   "requirements": {
     "paseo": ">=0.20.2"
   }
