@@ -89,5 +89,5 @@ Everything runs on the daemon, inside the workspace folder. The daemon refuses a
 - Names containing `\` can't be renamed, duplicated, deleted or revealed.
 - Renaming a file doesn't update its open tab.
 - On Windows, duplicating a folder with symbolic links needs Developer Mode. Junctions copy without it, and folder symbolic links with an absolute target copy as junctions.
-- On Windows, Duplicate refuses a folder holding a link that points outside the workspace or nowhere. The error names the link.
+- On Windows, Duplicate refuses a folder holding a link that points outside the workspace or nowhere.
 - No drag and drop, keyboard navigation or git status colors.
