@@ -15,6 +15,8 @@ export const entrySchema = z.object({
   ignored: z.boolean(),
   modified: z.number(),
   size: z.number(),
+  // A link that points outside the workspace or nowhere: listed, never opened.
+  outsideLink: z.boolean().optional(),
 });
 export type Entry = z.infer<typeof entrySchema>;
 
@@ -49,6 +51,7 @@ export const searchFiles = defineRpc({
         path: z.string(),
         dir: z.boolean(),
         icon: z.string(),
+        outsideLink: z.boolean().optional(),
       }),
     ),
     truncated: z.boolean(),

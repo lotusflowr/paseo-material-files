@@ -92,7 +92,7 @@ function validateRename(name: string): string | null {
   return name.includes("/") ? "A name can't contain /" : validateNewEntryName(name);
 }
 
-type MenuTarget = { kind: "entry"; path: string; dir: boolean } | { kind: "empty" };
+type MenuTarget = { kind: "entry"; path: string; dir: boolean; outsideLink?: boolean } | { kind: "empty" };
 type OpenMenu = { target: MenuTarget; point: MenuPoint };
 
 function useHostInfo() {
@@ -196,6 +196,13 @@ export function MaterialFilesPanel({ workspaceId, theme, tab, layout: hostLayout
       }
     },
     [layout, directory, toast],
+  );
+  const refuseOutsideLink = useCallback(
+    (path: string) =>
+      toast.show(`${baseName(path)} links outside the workspace or to nothing, so Paseo can't open it.`, {
+        variant: "warning",
+      }),
+    [toast],
   );
 
 
@@ -348,14 +355,18 @@ export function MaterialFilesPanel({ workspaceId, theme, tab, layout: hostLayout
     const revealItem = desktop ? [item("reveal", revealLabel, "FolderOpen", () => revealPath(path))] : [];
     const copyPath = item("copy-path", "Copy path", "Copy", () => void copy(absolute(path), "path"));
     if (target.kind === "empty") return [creation, vscode, [copyPath, ...revealItem]];
-    const copies = [copyPath, item("copy-relative", "Copy relative path", "ClipboardCopy", () => void copy(path, "relative path")), ...revealItem];
+    const copyRelative = item("copy-relative", "Copy relative path", "ClipboardCopy", () => void copy(path, "relative path"));
+    const rename = item("rename", "Rename", "Pencil", () => setDraft({ kind: "rename", path }));
+    const danger = [item("delete", "Delete", "Trash2", () => setPendingDelete({ path, dir: target.dir }), true)];
+    // The daemon refuses to open, reveal or duplicate through such a link.
+    if (target.outsideLink) return [[copyPath, copyRelative], [rename], danger];
+    const copies = [copyPath, copyRelative, ...revealItem];
     const edits = [
-      item("rename", "Rename", "Pencil", () => setDraft({ kind: "rename", path })),
+      rename,
       item("duplicate", "Duplicate", "CopyPlus", () =>
         void runAction(async () => setHighlight((await duplicate({ workspaceId, path })).path)),
       ),
     ];
-    const danger = [item("delete", "Delete", "Trash2", () => setPendingDelete({ path, dir: target.dir }), true)];
     if (target.dir) return [creation, vscode, copies, edits, danger];
     return [[item("open-side", "Open to side", "Columns2", () => openToSide(path))], copies, edits, danger];
   };
@@ -450,11 +461,19 @@ export function MaterialFilesPanel({ workspaceId, theme, tab, layout: hostLayout
               return (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={m.dir ? `Show folder ${m.path}` : `Open ${m.path}`}
+                  accessibilityLabel={
+                    m.dir
+                      ? `Show folder ${m.path}`
+                      : m.outsideLink
+                        ? `${m.path}, link outside the workspace`
+                        : `Open ${m.path}`
+                  }
                   onPress={() => {
                     if (m.dir) {
                       setQuery("");
                       reveal(m.path);
+                    } else if (m.outsideLink) {
+                      refuseOutsideLink(m.path);
                     } else {
                       openFile(m.path);
                     }
@@ -470,9 +489,10 @@ export function MaterialFilesPanel({ workspaceId, theme, tab, layout: hostLayout
                   ]}
                 >
                   <View style={styles.icon}>{svg ? <Icon icon={{ svg }} size={ICON_SIZE} /> : null}</View>
-                  <Text style={styles.name} numberOfLines={1}>
+                  <Text style={[styles.name, m.outsideLink ? styles.linkName : null]} numberOfLines={1}>
                     {baseName(m.path)}
                   </Text>
+                  {m.outsideLink ? <LinkMark theme={theme} /> : null}
                   {folder ? (
                     <Text style={styles.folder} numberOfLines={1}>
                       {folder}
@@ -524,17 +544,24 @@ export function MaterialFilesPanel({ workspaceId, theme, tab, layout: hostLayout
     const { entry } = row;
     const active = !entry.dir && activePath === row.path;
     const marked = highlight === row.path;
-    const target: MenuTarget = { kind: "entry", path: row.path, dir: entry.dir };
+    const target: MenuTarget = { kind: "entry", path: row.path, dir: entry.dir, outsideLink: entry.outsideLink };
     const dimRow = entry.ignored && display.dimTarget === "row";
     const dimName = entry.ignored && display.dimTarget === "name";
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityState={entry.dir ? { expanded: row.open } : { selected: active }}
-        accessibilityLabel={entry.dir ? `${row.open ? "Collapse" : "Expand"} folder ${entry.name}` : `Open ${entry.name}`}
+        accessibilityLabel={
+          entry.dir
+            ? `${row.open ? "Collapse" : "Expand"} folder ${entry.name}`
+            : entry.outsideLink
+              ? `${entry.name}, link outside the workspace`
+              : `Open ${entry.name}`
+        }
         onPress={() => {
           setHighlight(null);
           if (entry.dir) toggleFolder(row.path);
+          else if (entry.outsideLink) refuseOutsideLink(row.path);
           else openFile(row.path);
         }}
         onLongPress={(event) => openMenu(target, pointOf(event))}
@@ -552,9 +579,13 @@ export function MaterialFilesPanel({ workspaceId, theme, tab, layout: hostLayout
           ) : null}
         </View>
         <View style={styles.icon}>{row.svg ? <Icon icon={{ svg: row.svg }} size={ICON_SIZE} /> : null}</View>
-        <Text style={[styles.name, dimName ? { opacity: dimOpacity } : null]} numberOfLines={1}>
+        <Text
+          style={[styles.name, entry.outsideLink ? styles.linkName : null, dimName ? { opacity: dimOpacity } : null]}
+          numberOfLines={1}
+        >
           {entry.name}
         </Text>
+        {entry.outsideLink ? <LinkMark theme={theme} /> : null}
       </Pressable>
     );
   };
@@ -601,6 +632,14 @@ export function MaterialFilesPanel({ workspaceId, theme, tab, layout: hostLayout
   );
 }
 
+function LinkMark({ theme }: { theme: PluginTheme }) {
+  return (
+    <View style={{ marginLeft: 6 }}>
+      <Icon name="Link" size={12} color={theme.colors.foregroundMuted} />
+    </View>
+  );
+}
+
 function makeStyles(theme: PluginTheme, rowHeight: number) {
   return {
     root: { flex: 1, backgroundColor: theme.colors.surface0 },
@@ -611,6 +650,7 @@ function makeStyles(theme: PluginTheme, rowHeight: number) {
     chevron: { width: 16, alignItems: "center" as const, justifyContent: "center" as const },
     icon: { marginLeft: 2, width: ICON_SIZE, height: ICON_SIZE },
     name: { color: theme.colors.foreground, fontSize: 13, marginLeft: 6, flexShrink: 1 },
+    linkName: { color: theme.colors.foregroundMuted, fontStyle: "italic" as const },
     folder: { color: theme.colors.foregroundMuted, fontSize: 12, marginLeft: 6, flexShrink: 2 },
     note: { color: theme.colors.foregroundMuted, fontSize: 12 },
     error: { color: theme.colors.statusDanger },

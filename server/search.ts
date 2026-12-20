@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { SEARCH_LIMIT, type searchFiles } from "../shared/files";
@@ -61,6 +61,12 @@ function indexFor(root: string, fresh: boolean): Promise<Index> {
   return index;
 }
 
+// Both indexes list a link as a file. One that leads outside the workspace or nowhere can't be opened.
+async function isOutsideLink(root: string, path: string): Promise<boolean> {
+  const link = await lstat(join(root, path)).then((s) => s.isSymbolicLink(), () => false);
+  return link && resolveReal(root, path).then(() => false, () => true);
+}
+
 export function clearSearchCache(): void {
   cache.clear();
 }
@@ -74,9 +80,12 @@ export async function searchWorkspace({
   const folder = await resolveReal(root, "");
   const index = await indexFor(folder, fresh);
   const visible = showHidden ? index.candidates : index.candidates.filter((c) => !isHiddenPath(c.path));
-  const matches = rankMatches(visible, query, SEARCH_LIMIT).map((c) => ({
-    ...c,
-    icon: c.dir ? folderIcons(baseName(c.path)).icon : fileIcon(baseName(c.path)),
-  }));
+  const matches = await Promise.all(
+    rankMatches(visible, query, SEARCH_LIMIT).map(async (c) => ({
+      ...c,
+      icon: c.dir ? folderIcons(baseName(c.path)).icon : fileIcon(baseName(c.path)),
+      ...(!c.dir && (await isOutsideLink(folder, c.path)) ? { outsideLink: true } : {}),
+    })),
+  );
   return { matches, truncated: index.truncated };
 }

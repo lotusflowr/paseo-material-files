@@ -9,7 +9,7 @@ import { type Rooted, resolveReal } from "./workspace";
 export const MAX_ENTRIES = 5000;
 const ALWAYS_HIDDEN = new Set([".git"]);
 
-type Found = { name: string; dir: boolean; modified: number; size: number };
+type Found = { name: string; dir: boolean; modified: number; size: number; outsideLink?: true };
 
 async function describe(
   root: string,
@@ -22,7 +22,7 @@ async function describe(
   const full = join(folder, name);
   if (symlink && !(await resolveReal(root, path ? `${path}/${name}` : name).then(() => true, () => false))) {
     const link = await lstat(full).catch(() => null);
-    return { name, dir: false, modified: link?.mtimeMs ?? 0, size: 0 };
+    return { name, dir: false, modified: link?.mtimeMs ?? 0, size: 0, outsideLink: true };
   }
   const info = await (symlink ? stat(full) : lstat(full)).catch(() => null);
   const dir = info ? info.isDirectory() : direntDir;

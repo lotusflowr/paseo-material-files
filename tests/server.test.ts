@@ -181,6 +181,18 @@ describe("search", () => {
     const r = await searchWorkspace({ root, query: "target", showHidden: false });
     assert.deepEqual(r.matches.map((m) => m.path), ["a/target.txt"]);
   });
+
+  test("marks a link that leads outside the workspace, not one that stays inside", async () => {
+    const root = tempDir();
+    write(root, "real/data.txt");
+    dirLink(join(root, "real"), join(root, "target-in"));
+    dirLink(tempDir(), join(root, "target-out"));
+    clearSearchCache();
+    const r = await searchWorkspace({ root, query: "target", showHidden: false });
+    const byPath = Object.fromEntries(r.matches.map((m) => [m.path, m]));
+    assert.equal(byPath["target-out"].outsideLink, true);
+    assert.equal(byPath["target-in"].outsideLink, undefined);
+  });
 });
 
 describe("create", () => {
@@ -501,6 +513,7 @@ describe("containment", () => {
       assert.equal(byName[name].modified, lstatSync(join(root, name)).mtimeMs, name);
       assert.notEqual(byName[name].modified, old.getTime(), name);
       assert.equal(byName[name].iconOpen, undefined, name);
+      assert.equal(byName[name].outsideLink, true, name);
     }
   });
 
@@ -512,6 +525,7 @@ describe("containment", () => {
     const r = await listWorkspaceFolder({ root, path: "" });
     const byName = Object.fromEntries(r.entries.map((e) => [e.name, e]));
     assert.equal(byName["in-dir"].dir, true);
+    assert.equal(byName["in-dir"].outsideLink, undefined);
     assert.equal(byName["in-dir"].modified, statSync(join(root, "real")).mtimeMs);
     if (!WIN) assert.equal(byName["in-file"].size, 5);
     assert.deepEqual((await listWorkspaceFolder({ root, path: "in-dir" })).entries.map((e) => e.name), ["data.txt"]);
