@@ -40,15 +40,9 @@ function decide() {
     console.error(`v${packageVersion} is tagged at HEAD but not on npm; publishing it`);
     return "publish";
   }
-  if (versionOnNpm && tagAtHead) {
-    console.error(updateAvailable ? `Updating icons from ${bundled} to ${latest}` : `Icons ${bundled} are current`);
-    return updateAvailable ? "update" : "none";
-  }
-  if (updateAvailable) {
-    fail(`Icons ${latest} are out, but main has unreleased commits; release them by hand so icon updates can continue`);
-  }
-  console.error(`Icons ${bundled} are current; main has unreleased commits`);
-  return "none";
+  // Unreleased commits on main ship with the update.
+  console.error(updateAvailable ? `Updating icons from ${bundled} to ${latest}` : `Icons ${bundled} are current`);
+  return updateAvailable ? "update" : "none";
 }
 
 console.log(`action=${decide()}`);

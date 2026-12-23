@@ -75,8 +75,7 @@ The `Update icons` workflow (`.github/workflows/update-icons.yml`) runs every Mo
 | State | Action |
 | --- | --- |
 | `package.json`'s version isn't on npm, and `main`'s latest commit is tagged `v<version>` | Tests on Ubuntu, macOS and Windows, then publishes that commit |
-| `main`'s latest commit is the latest release, and material-icon-theme has a newer one | Rebuilds the icons, tests on Ubuntu, macOS and Windows, bumps the patch version, then commits, tags, pushes and publishes |
-| `main` has unreleased commits, and material-icon-theme has a newer release | Fails. Release by hand to resume icon updates |
+| material-icon-theme has a newer release than the bundled one | Rebuilds the icons, tests on Ubuntu, macOS and Windows, bumps the patch version, then commits, tags, pushes and publishes. Unreleased commits on `main` ship too |
 | Anything else | Nothing |
 
 - The icon rebuild stops when anything changes beyond `server/icons.generated.ts` and the release line in `THIRD-PARTY-NOTICES`, or when the upstream license changes.

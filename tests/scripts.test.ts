@@ -64,12 +64,10 @@ describe("release-state", () => {
     }
   });
 
-  test("fails when main has unreleased commits and an update is waiting", () => {
+  test("updates a main with unreleased commits, so they ship with the icons", () => {
     for (const versionOnNpm of ["true", "false"]) {
       const r = decide({ TAG_AT_HEAD: "false", VERSION_ON_NPM: versionOnNpm, LATEST_ICONS: "5.42.0" });
-      assert.equal(r.status, 1);
-      assert.equal(r.action, "");
-      assert.match(r.log, /::error::.*main has unreleased commits; release them by hand so icon updates can continue/);
+      assert.deepEqual([r.status, r.action], [0, "action=update"], versionOnNpm);
     }
   });
 
